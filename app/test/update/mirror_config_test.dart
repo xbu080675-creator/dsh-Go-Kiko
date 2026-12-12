@@ -43,6 +43,54 @@ void main() {
     expect(http.urls, isEmpty);
   });
 
+  test('signed Kiko checks only its own official metadata and accelerates assets', () async {
+    final sources = buildUpdateSources(
+      kikoInternal: true,
+      kikoSignedUpdates: true,
+      feed: 'https://example.com/update.json',
+      channelToken: 'not-a-real-token',
+    );
+    const root = 'https://github.com/$kikoUpdateRepo/releases';
+    const manifest = '$root/latest/download/update.json';
+    const api = 'https://api.github.com/repos/$kikoUpdateRepo/releases/latest';
+    const apk = '$root/download/v1.8.3/dsh-go-1.8.3-arm64.apk';
+    expect(sources.channel, isNull);
+    expect(sources.metadataEndpoints().map((e) => e.url.toString()), [manifest, api]);
+    final body = jsonEncode({
+      'schema': 1,
+      'version': '1.8.3',
+      'assets': {
+        'arm64': {'name': 'dsh-go-1.8.3-arm64.apk', 'sha256': 'a' * 64},
+      },
+    });
+    final http = FakeHttp({manifest: (_, _) => textResponse(body)});
+    final result = await UpdateChecker(http: http, sources: sources).check() as CheckFound;
+    expect(http.urls, [manifest]);
+    expect(result.release.apks[ApkFlavor.arm64]!.url.toString(), apk);
+    expect(sources.downloadUrls([Uri.parse(apk), Uri.parse(_githubApk)]).map((u) => u.url.toString()), [
+      apk,
+      'https://ghfast.top/$apk',
+      'https://gh-proxy.com/$apk',
+    ]);
+  });
+
+  test('signed Kiko rejects foreign APKs and missing digests', () async {
+    final sources = buildUpdateSources(kikoInternal: true, kikoSignedUpdates: true);
+    final manifest = sources.metadataEndpoints().first.url.toString();
+    for (final asset in [
+      {'url': _githubApk, 'sha256': 'a' * 64},
+      {'name': 'dsh-go-1.8.3-arm64.apk'},
+    ]) {
+      final http = FakeHttp({
+        manifest: (_, _) => textResponse(jsonEncode({
+          'schema': 1,
+          'version': '1.8.3',
+          'assets': {'arm64': asset},
+        })),
+      });
+      expect(await UpdateChecker(http: http, sources: sources).check(), isA<CheckFailed>());
+    }
+  });
 
   group('defaults', () {
     final sources = buildUpdateSources();

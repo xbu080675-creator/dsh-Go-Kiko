@@ -19,22 +19,28 @@
 library;
 
 /// GitHub repository the releases live in.
-const updateRepo = 'ccch1mneyyy/dsh-go';
+const kikoUpdateRepo = 'xbu080675-creator/dsh-Go-Kiko';
+const updateRepo = _kikoInternalBuild ? kikoUpdateRepo : 'ccch1mneyyy/dsh-go';
+
+Uri releaseLatestApi(String repo) => Uri.parse('https://api.github.com/repos/$repo/releases/latest');
+Uri releaseLatestAsset(String repo, String name) => Uri.parse('https://github.com/$repo/releases/latest/download/$name');
+Uri releaseTaggedAsset(String repo, String tag, String name) =>
+    Uri.parse('https://github.com/$repo/releases/download/$tag/$name');
 
 /// `releases/latest` of the REST API: tag, notes, assets with sizes and
 /// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
-final githubLatestApi = Uri.parse('https://api.github.com/repos/$updateRepo/releases/latest');
+final githubLatestApi = releaseLatestApi(updateRepo);
 
 /// The latest release's page, for "open in browser".
 final githubReleasesPage = Uri.parse('https://github.com/$updateRepo/releases/latest');
 
 /// A file attached to the latest release. github.com redirects to the asset
 /// CDN; not rate limited like the API and reachable through download mirrors.
-Uri githubLatestAsset(String name) => Uri.parse('https://github.com/$updateRepo/releases/latest/download/$name');
+Uri githubLatestAsset(String name) => releaseLatestAsset(updateRepo, name);
 
 /// A file attached to the release tagged [tag].
 Uri githubReleaseAsset(String tag, String name) =>
-    Uri.parse('https://github.com/$updateRepo/releases/download/$tag/$name');
+    releaseTaggedAsset(updateRepo, tag, name);
 
 /// The share host (services/share-worker). It serves the beta channel under
 /// `/beta/`; public files come from [updateDownloadOrigin].
@@ -160,9 +166,11 @@ bool get isRunUpdateChannel => _channelDefine.trim().toLowerCase() == runUpdateC
 
 /// The configuration the app ships with (see the library comment for overrides).
 const _kikoInternalBuild = bool.fromEnvironment('KIKO_INTERNAL_BUILD');
+const _kikoSignedUpdates = bool.fromEnvironment('KIKO_SIGNED_UPDATES');
 
 UpdateSources defaultUpdateSources() => buildUpdateSources(
   kikoInternal: _kikoInternalBuild,
+  kikoSignedUpdates: _kikoSignedUpdates,
   mirror: _mirrorDefine,
   feed: _feedDefine == _unset ? null : _feedDefine,
   accelerators: _mirrorsDefine == _unset ? null : _mirrorsDefine,
@@ -179,6 +187,7 @@ UpdateSources defaultUpdateSources() => buildUpdateSources(
 /// token); [channelToken] turns on the beta channel at [channelOrigin] ('' = off).
 UpdateSources buildUpdateSources({
   bool kikoInternal = false,
+  bool kikoSignedUpdates = false,
   String mirror = updateDownloadOrigin,
   String? feed,
   String? accelerators,
@@ -186,10 +195,16 @@ UpdateSources buildUpdateSources({
   String channelToken = '',
   String channelOrigin = updateMirrorOrigin,
 }) {
-  // The fork's compile-only build has no approved release channel yet.
-  // Even explicit upstream feed/mirror/token defines must not enable it.
+  // Compile-only builds stay offline. Signed builds use the fork only;
+  // upstream feed, beta credentials and arbitrary mirror defines are ignored.
   if (kikoInternal) {
-    return const UpdateSources(useGithubApi: false, mirrors: []);
+    return kikoSignedUpdates
+        ? const UpdateSources(
+            repo: kikoUpdateRepo,
+            forkOnly: true,
+            mirrors: [UpdateMirror.github, ...publicMirrors],
+          )
+        : const UpdateSources(repo: kikoUpdateRepo, forkOnly: true, useGithubApi: false, mirrors: []);
   }
   final origin = mirror.trim().replaceFirst(RegExp(r'/+$'), '');
   if (updateChannel.trim().toLowerCase() == runUpdateChannel) {
@@ -258,7 +273,34 @@ class UpdateEndpoint {
 /// accelerators. A previously selected accelerator wins ties among accelerators.
 /// Downloads use the asset URL and its configured mirrors as before.
 class UpdateSources {
-  const UpdateSources({this.channel, this.feed, this.useGithubApi = true, this.mirrors = const [UpdateMirror.github]});
+  const UpdateSources({
+    this.channel,
+    this.feed,
+    this.useGithubApi = true,
+    this.mirrors = const [UpdateMirror.github],
+    this.repo = updateRepo,
+    this.forkOnly = false,
+  });
+
+  final String repo;
+  final bool forkOnly;
+
+  /// For the fork, only tagged release assets from its own repository may be
+  /// downloaded. Accelerators receive the already verified official URL.
+  bool allowsAsset(Uri url) {
+    if (!forkOnly) return true;
+    final path = url.pathSegments;
+    return url.scheme == 'https' &&
+        url.host == 'github.com' &&
+        url.port == 443 &&
+        url.userInfo.isEmpty &&
+        !url.hasQuery &&
+        !url.hasFragment &&
+        path.length == 6 &&
+        '${path[0]}/${path[1]}'.toLowerCase() == repo.toLowerCase() &&
+        path[2] == 'releases' &&
+        path[3] == 'download';
+  }
 
   final UpdateChannel? channel;
   final Uri? feed;
@@ -269,7 +311,8 @@ class UpdateSources {
     final manifests = [
       if (feed case final feed?) UpdateEndpoint(id: 'feed', kind: EndpointKind.manifest, url: feed, mirrorId: null),
       for (final mirror in mirrors)
-        if (mirror.rewrite(githubLatestAsset(updateManifestName)) case final url?)
+        if (!forkOnly || mirror.id == UpdateMirror.github.id)
+          if (mirror.rewrite(releaseLatestAsset(repo, updateManifestName)) case final url?)
           UpdateEndpoint(id: 'manifest:${mirror.id}', kind: EndpointKind.manifest, url: url, mirrorId: mirror.id),
     ];
     return [
@@ -283,7 +326,7 @@ class UpdateSources {
         ),
       ...manifests.where((e) => !e.isAccelerator),
       if (useGithubApi)
-        UpdateEndpoint(id: 'api', kind: EndpointKind.githubApi, url: githubLatestApi, mirrorId: UpdateMirror.github.id),
+        UpdateEndpoint(id: 'api', kind: EndpointKind.githubApi, url: releaseLatestApi(repo), mirrorId: UpdateMirror.github.id),
       ..._preferFirst(manifests.where((e) => e.isAccelerator).toList(), (e) => e.id == preferred),
     ];
   }
@@ -296,6 +339,7 @@ class UpdateSources {
     final seen = <Uri>{};
     final out = <DownloadUrl>[];
     for (final url in urls) {
+      if (!allowsAsset(url)) continue;
       if (url.host != 'github.com') {
         if (seen.add(url)) {
           final channel = this.channel;

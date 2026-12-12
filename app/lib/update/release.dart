@@ -235,7 +235,7 @@ ReleaseInfo parseGithubRelease(Object? json) {
 /// asset URLs resolve against [base] (the manifest's own URL); a missing URL
 /// means the GitHub release asset for the tag. Files named anything but a
 /// plain file name, and incomplete patch entries, are left out.
-ReleaseInfo parseUpdateManifest(Object? json, {Uri? base}) {
+ReleaseInfo parseUpdateManifest(Object? json, {Uri? base, String repo = updateRepo}) {
   if (json is! Map) throw const FormatException('manifest is not an object');
   final schema = json['schema'];
   if (schema is num && schema.toInt() > 1) throw FormatException('unsupported manifest schema $schema');
@@ -250,7 +250,7 @@ ReleaseInfo parseUpdateManifest(Object? json, {Uri? base}) {
       if (flavor == null || value is! Map) continue;
       final name = value['name'] as String? ?? apkAssetName(version, flavor);
       final raw = value['url'] as String?;
-      final url = raw == null ? githubReleaseAsset(tag, name) : (base?.resolve(raw) ?? Uri.tryParse(raw));
+      final url = raw == null ? releaseTaggedAsset(repo, tag, name) : (base?.resolve(raw) ?? Uri.tryParse(raw));
       if (url == null || !url.hasScheme || !_fileName.hasMatch(name)) continue;
       apks[flavor] = ReleaseAsset(
         name: name,

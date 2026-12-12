@@ -26,6 +26,10 @@ val hasWholeReleaseKey = listOf("storeFile", "keyAlias").all { !keyProps.getProp
 val sideBuild = providers.environmentVariable("DSH_SIDE_BUILD").orNull == "1"
 val runBuild = providers.environmentVariable("DSH_RUN_BUILD").orNull == "1"
 val kikoInternal = providers.environmentVariable("KIKO_INTERNAL_BUILD").orNull == "1"
+val kikoSignedUpdates = providers.environmentVariable("KIKO_SIGNED_UPDATES").orNull == "1"
+check(!kikoSignedUpdates || (kikoInternal && hasWholeReleaseKey)) {
+    "Kiko updates require an isolated build and a configured release signing key"
+}
 check(listOf(sideBuild, runBuild, kikoInternal).count { it } <= 1) { "Side, run and Kiko internal builds are mutually exclusive" }
 val baseApplicationId = "io.github.ccch1mneyyy.dsh_app"
 val kikoApplicationId = "io.github.xbu080675.kiko.internal"

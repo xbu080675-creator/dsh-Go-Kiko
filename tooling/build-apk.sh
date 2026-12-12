@@ -24,6 +24,7 @@
 #   --run                            preview track that installs next to DSH Go and updates
 #                                    only from its own feed (package ...dsh_app.run, named DSH Run)
 #   --kiko-internal                  isolated Kiko compile-only build (no update feed)
+#   --kiko-signed-updates            enable fork updates; requires own release signing key
 #   --no-star                        release without the star prompt
 #   --dry-run                        print what would run
 #
@@ -46,7 +47,7 @@ OUT="$APP/build/app/outputs/flutter-apk"
 usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die() { echo "build-apk: $*" >&2; exit 1; }
 
-flavor=arm64 mode=release target='' code='' name='' dry=0 keep_daemon=0 want_beta=0 side=0 run=0 kiko=0 companion=1 no_companion=0 star=1
+flavor=arm64 mode=release target='' code='' name='' dry=0 keep_daemon=0 want_beta=0 side=0 run=0 kiko=0 kiko_updates=0 companion=1 no_companion=0 star=1
 extra=()
 while (($#)); do
   case "$1" in
@@ -64,6 +65,7 @@ while (($#)); do
     --side) side=1; shift ;;
     --run) run=1; shift ;;
     --kiko-internal) kiko=1; shift ;;
+    --kiko-signed-updates) kiko=1 kiko_updates=1; shift ;;
     --no-star) star=0; shift ;;
     --no-companion) companion=0 no_companion=1; shift ;;
     --dry-run) dry=1; shift ;;
@@ -152,6 +154,7 @@ for f in "${flavors[@]}"; do
   [[ -n $target ]] && cmd+=(-t "$target")
   ((run)) && cmd+=("--dart-define=DSH_UPDATE_CHANNEL=run")
   ((kiko)) && cmd+=("--dart-define=KIKO_INTERNAL_BUILD=true")
+  ((kiko_updates)) && cmd+=("--dart-define=KIKO_SIGNED_UPDATES=true")
   ((beta)) && cmd+=("--dart-define-from-file=$beta_json")
   ((star_on)) && cmd+=("--dart-define-from-file=../tooling/star-prompt-on.json")
   cmd+=("${extra[@]}")
@@ -160,9 +163,10 @@ done
 
 # Side/run builds: own package (app/android/app/build.gradle.kts).
 # --side stays on the released update feed (local testing); --run is pinned to its own feed.
-unset KIKO_INTERNAL_BUILD
+unset KIKO_INTERNAL_BUILD KIKO_SIGNED_UPDATES
 if ((kiko)); then
   export KIKO_INTERNAL_BUILD=1
+  if ((kiko_updates)); then export KIKO_SIGNED_UPDATES=1; fi
   unset DSH_RUN_BUILD DSH_SIDE_BUILD
 elif ((run)); then
   [[ $mode == release ]] || die "--run is for release builds"

@@ -148,10 +148,16 @@ class UpdateChecker {
     }
     try {
       final json = jsonDecode(body);
-      return switch (endpoint.kind) {
+      final release = switch (endpoint.kind) {
         EndpointKind.githubApi => parseGithubRelease(json),
-        EndpointKind.manifest => parseUpdateManifest(json, base: endpoint.url),
+        EndpointKind.manifest => parseUpdateManifest(json, base: endpoint.url, repo: sources.repo),
       };
+      if (sources.forkOnly &&
+          (release.apks.isEmpty ||
+              release.apks.values.any((asset) => asset.sha256 == null || !sources.allowsAsset(asset.url)))) {
+        return CheckFailure.badResponse;
+      }
+      return release;
     } on Object {
       // FormatException, or a TypeError from a field of the wrong type. Some
       // mirrors answer 200 with an HTML error page.
