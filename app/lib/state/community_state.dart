@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../update/update_config.dart' show updateRepo;
+import 'app_info.dart';
 import '../update/update_http.dart';
 
 /// The 社区 hub's content: picked plugins, prompt ideas, group links and
@@ -21,6 +22,7 @@ import '../update/update_http.dart';
 /// tries a self-hosted copy first.
 
 const communityAsset = 'assets/community/community.json';
+const kikoCommunityAsset = 'assets/community/kiko.json';
 const communitySchema = 1;
 
 /// How often the hub asks the network (opening the page more often is free).
@@ -35,7 +37,7 @@ const _feedDefine = String.fromEnvironment('DSH_COMMUNITY_FEED');
 /// built with one), GitHub raw, then jsDelivr's two CDNs (they serve the
 /// same file from the repository, cached up to a few hours, and are usually
 /// reachable where GitHub is not).
-List<CommunitySource> defaultCommunitySources() => [
+List<CommunitySource> defaultCommunitySources({bool kiko = AppInfo.isKiko}) => kiko ? const [] : [
   if (_feedDefine.isNotEmpty) ?_selfHosted(_feedDefine),
   CommunitySource('github', Uri.parse('https://raw.githubusercontent.com/$updateRepo/main/community.json')),
   CommunitySource('jsdelivr', Uri.parse('https://cdn.jsdelivr.net/gh/$updateRepo@main/community.json')),
@@ -253,14 +255,14 @@ final communityHttpProvider = Provider<UpdateHttp>((ref) => IoUpdateHttp());
 final communitySourcesProvider = Provider<List<CommunitySource>>((ref) => defaultCommunitySources());
 final communityBundleProvider = Provider<Future<String> Function()>(
   (ref) =>
-      () => rootBundle.loadString(communityAsset),
+      () => rootBundle.loadString(AppInfo.isKiko ? kikoCommunityAsset : communityAsset),
 );
 final communityClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 class CommunityController extends AsyncNotifier<CommunityState> {
-  static const _feedKey = 'community.feed';
-  static const _fetchedKey = 'community.fetchedAt';
-  static const _sourceKey = 'community.source';
+  static const _feedKey = AppInfo.isKiko ? 'kiko.community.feed' : 'community.feed';
+  static const _fetchedKey = AppInfo.isKiko ? 'kiko.community.fetchedAt' : 'community.fetchedAt';
+  static const _sourceKey = AppInfo.isKiko ? 'kiko.community.source' : 'community.source';
 
   @override
   Future<CommunityState> build() async {
@@ -285,7 +287,7 @@ class CommunityController extends AsyncNotifier<CommunityState> {
     best = best.copyWith(fetchedAt: fetchedAt);
     final now = ref.read(communityClockProvider)();
     final due = fetchedAt == null || now.isBefore(fetchedAt) || now.difference(fetchedAt) >= communityRefreshInterval;
-    if (due) Future.microtask(refresh);
+    if (due && ref.read(communitySourcesProvider).isNotEmpty) Future.microtask(refresh);
     return best;
   }
 

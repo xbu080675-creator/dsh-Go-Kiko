@@ -5,6 +5,7 @@ on:
     branches: ['development/kiko']
     paths:
       - 'app/lib/**'
+      - 'app/assets/community/**'
       - 'app/test/**'
       - 'app/pubspec*'
       - 'packages/**'
@@ -33,7 +34,7 @@ jobs:
       - run: python3 -m unittest discover -s tooling -p test_release_assets.py
       - run: flutter pub get --enforce-lockfile
         working-directory: app
-      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart lib/update/checker.dart lib/update/release.dart lib/state/app_info.dart lib/ui/shell/brand_mark.dart test/update/mirror_config_test.dart test/update/release_test.dart
+      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart lib/update/checker.dart lib/update/release.dart lib/state/app_info.dart lib/ui/shell/brand_mark.dart lib/state/community_state.dart lib/ui/community/community_page.dart lib/state/github_stars_state.dart lib/ui/settings/about_page.dart lib/ui/settings/stargazer_plaque.dart test/community/community_state_test.dart test/state/github_stars_state_test.dart test/update/mirror_config_test.dart test/update/release_test.dart
         working-directory: app
       - name: Install required upstream CJK test fonts
         run: |
@@ -49,5 +50,5 @@ jobs:
             test -s "$font_dir/NotoSansCJK-$weight.ttc"
           done
           echo "DSH_TEST_FONT_DIR=$font_dir" >> "$GITHUB_ENV"
-      - run: flutter test --no-pub test/plugins/github test/update/mirror_config_test.dart test/update/checker_test.dart test/update/release_test.dart
+      - run: flutter test --no-pub test/plugins/github test/update/mirror_config_test.dart test/update/checker_test.dart test/update/release_test.dart test/community/community_state_test.dart test/state/github_stars_state_test.dart test/settings/about_page_test.dart
         working-directory: app

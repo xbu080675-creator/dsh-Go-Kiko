@@ -18,6 +18,15 @@ final _sources = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Kiko uses its own offline community feed without upstream requests', () {
+    expect(defaultCommunitySources(kiko: true), isEmpty);
+    final feed = CommunityFeed.parse(File(kikoCommunityAsset).readAsStringSync());
+    expect(feed.revision, greaterThanOrEqualTo(1));
+    expect(feed.prompts, isNotEmpty);
+    expect(feed.groups.single.url, 'https://github.com/xbu080675-creator/dsh-Go-Kiko/issues');
+    expect(feed.updates.every((u) => u.url?.contains('xbu080675-creator/dsh-Go-Kiko') ?? true), isTrue);
+  });
+
   group('CommunityFeed.parse', () {
     test('reads every section and drops what it cannot use', () {
       final feed = CommunityFeed.parse(sampleFeed());

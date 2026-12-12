@@ -42,7 +42,7 @@ class CommunityPage extends ConsumerWidget {
     final stats = ref.watch(marketStatsProvider).value;
     final feed = community.value?.feed;
     final hasTrendingPlugins = stats != null && stats.plugins.values.any((s) => s.hasCounts);
-    final children = <Widget>[_Overview(onOpenForum: onOpenForum, tagline: feed?.tagline)];
+    final children = <Widget>[_Overview(onOpenForum: AppInfo.isKiko ? null : onOpenForum, tagline: feed?.tagline)];
     if (feed == null) {
       // The bundled copy loads in a frame or two; nothing to spin for.
     } else if (feed.isEmpty && !hasTrendingPlugins) {

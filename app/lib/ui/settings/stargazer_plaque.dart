@@ -19,6 +19,7 @@ import '../../l10n/l10n.dart';
 import '../../state/easter_egg_state.dart';
 import '../../state/stargazer_verify_state.dart';
 import '../../state/workshop_account_state.dart';
+import '../../state/app_info.dart';
 import '../../whale_island/whale_island_client.dart'
     show WhaleIslandClaimError, formatWhaleIslandSerialDigits, whaleIslandTotalClaimedProvider;
 import '../../whale_island/whale_island_dna.dart';
@@ -222,7 +223,7 @@ class WhaleIslandSettingsBanner extends StatelessWidget {
   const WhaleIslandSettingsBanner({super.key});
 
   @override
-  Widget build(BuildContext context) => const SheetGroup(
+  Widget build(BuildContext context) => AppInfo.isKiko ? const SizedBox.shrink() : const SheetGroup(
     margin: EdgeInsets.fromLTRB(16, 0, 16, 24),
     children: [
       _WhaleIslandEntryTile(tileKey: ValueKey('settings-whale-island-banner'), statusOnTheRight: true),

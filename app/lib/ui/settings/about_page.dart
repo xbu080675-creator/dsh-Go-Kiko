@@ -42,7 +42,7 @@ class AboutPage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubAbout,
       children: [
-        const StargazerPlaqueCard(),
+        if (!AppInfo.isKiko) const StargazerPlaqueCard(),
         SettingsSection(
           children: [
             SettingsTile(

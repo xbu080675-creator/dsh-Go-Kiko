@@ -79,3 +79,5 @@ Kiko 内测构建通过 prepare_internal_assets.py 在一次性工作树生成�
 候选打包：`python3 tooling/release_assets.py --channel kiko --delta-from 0 --signer-sha256 <固定发布证书SHA256> --out dist-kiko`。指纹从自己已确认的发布证书获取，不从待验 APK 自证；工具验证签名、唯一签名者、非 Android Debug、包名、版本、ABI、JNI，生成 kiko 命名 APK、SHA256SUMS 和 update.json。输出目录须为空；该通道不查询上游 release、不生成 delta、不自动上传、不打印发布命令。客户端识别 kiko 命名的 APK，旧内测清单仍可解析。
 
 应用名称和 BrandMark 在 Kiko 内测定义下使用独立 K 字形，原作者署名保留。仍有上游受限资源、默认服务及界面文字待审，不能把本地候选等同于可分发发行包。签名连续性、真机覆盖安装和首次正式 Release 均未验证。
+
+Kiko 社区入口使用独立内置 `assets/community/kiko.json`，暂不自动拉取社区远程公告；反馈指向 Fork Issues，缓存键独立。保留精选插件与本地提示词，社区页不展示上游论坛快捷入口；关于页和设置页的鲸屿入口暂隐藏，Star 数量不再通过上游 share host 代理查询。原作者署名不动。论坛其他入口、分享托管、工坊/市场服务、受限资源剔除仍需逐项审计；本轮不宣称发行门禁完成。

@@ -20,6 +20,16 @@ Future<List<String>> _refresh(ProviderContainer container, http.Response Functio
 }
 
 void main() {
+  test('Kiko skips the upstream star proxy', () async {
+    final container = ProviderContainer(overrides: [
+      githubStarsUseUpstreamProxyProvider.overrideWithValue(false),
+    ]);
+    addTearDown(container.dispose);
+    final asked = await _refresh(container, (_) => http.Response(jsonEncode({'stargazers_count': 5}), 200));
+    expect(asked, ['api.github.com']);
+    expect(container.read(githubStarsProvider), 5);
+  });
+
   test('the share host answers, and GitHub is not asked', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);

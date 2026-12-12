@@ -13,9 +13,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../update/update_config.dart' show updateRepo;
+import 'app_info.dart';
 import '../whale_island/whale_island_client.dart' show whaleIslandOriginProvider;
 
 /// Null until a count has come.
+final githubStarsUseUpstreamProxyProvider = Provider<bool>((ref) => !AppInfo.isKiko);
+
 final githubStarsProvider = NotifierProvider<GithubStars, int?>(GithubStars.new);
 
 class GithubStars extends Notifier<int?> {
@@ -31,9 +34,10 @@ class GithubStars extends Notifier<int?> {
     final asked = _asked;
     if (asked != null && now.difference(asked) < const Duration(minutes: 10)) return;
     _asked = now;
-    final stars =
-        await _count(ref.read(whaleIslandOriginProvider).resolve('/api/github/stars'), 'stars') ??
-        await _count(Uri.https('api.github.com', '/repos/$updateRepo'), 'stargazers_count');
+    final proxyCount = ref.read(githubStarsUseUpstreamProxyProvider)
+        ? await _count(ref.read(whaleIslandOriginProvider).resolve('/api/github/stars'), 'stars')
+        : null;
+    final stars = proxyCount ?? await _count(Uri.https('api.github.com', '/repos/$updateRepo'), 'stargazers_count');
     if (stars != null && ref.mounted) state = stars;
   }
 
