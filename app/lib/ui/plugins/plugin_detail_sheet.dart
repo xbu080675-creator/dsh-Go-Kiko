@@ -28,6 +28,8 @@ import 'engagement_widgets.dart';
 import 'market_disclaimer.dart';
 import 'market_widgets.dart';
 import 'plugin_reload_action.dart';
+import '../../plugins/github/plugin_github_api.dart';
+import 'github/plugin_issues_page.dart';
 import 'native/native_plugin_section.dart';
 import 'plugin_actions.dart';
 import 'plugin_load_status.dart';
@@ -135,6 +137,7 @@ class MarketPluginSheet extends ConsumerWidget {
 
     final stars = plugin.sortKeys['stars'];
     final source = _sourceText(latest);
+    final issueRepo = PluginGitHubRepo.first([plugin.repositoryUrl, plugin.homepage, if (latest.source case MarketGitSource(:final url)) url]);
     final displayTags = [
       for (final tag in entry.visibleLabels)
         if (tag.id != 'featured') tag.title.resolve(locale),
@@ -235,6 +238,9 @@ class MarketPluginSheet extends ConsumerWidget {
                   if (latest.enginesDsh case final range?) ListPageRow(title: l10n.hubPluginRequiresDsh, value: range),
                   if (listing?.minApp case final min?) ListPageRow(title: l10n.marketRequiresApp, value: min.name),
                   ListPageRow(title: l10n.hubPluginPackageName, value: plugin.name),
+                  if (issueRepo != null)
+                    ListPageRow(title: 'GitHub Issues', meta: issueRepo.fullName, chevron: true,
+                      onTap: () => openPluginIssues(context, issueRepo, version: installed?.version ?? latest.version)),
                   // The pinned version's own page: what the checks looked at.
                   if (listing != null && latest.source is MarketNpmSource)
                     ListPageRow(
@@ -483,6 +489,7 @@ class BundleSheet extends ConsumerWidget {
     final market = shareable
         ? (listed ?? ref.watch(marketCatalogProvider.select((c) => c.value?.byName[bundle.name])))
         : null;
+    final issueRepo = PluginGitHubRepo.first([market?.plugin.repositoryUrl, market?.plugin.homepage, listed?.plugin.repositoryUrl, listed?.plugin.homepage, bundle.source]);
     final update = listed != null && marketInstallStatus(listed.plugin, [bundle]) == MarketInstallStatus.updateAvailable
         ? listed
         : null;
@@ -565,6 +572,9 @@ class BundleSheet extends ConsumerWidget {
                       onTap: () => unawaited(showMarketPluginSheet(context, update)),
                     ),
                   if (bundle.source case final source?) ListPageRow(title: l10n.hubPluginSource, value: source),
+                  if (issueRepo != null)
+                    ListPageRow(title: 'GitHub Issues', meta: issueRepo.fullName, chevron: true,
+                      onTap: () => openPluginIssues(context, issueRepo, version: bundle.version)),
                   if (bundle.rows.isNotEmpty)
                     ListPageRow(
                       title: l10n.hubPluginComponents,

@@ -1,0 +1,33 @@
+name: Kiko Flutter feature checks (no runtime)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['development/kiko']
+    paths:
+      - 'app/lib/**'
+      - 'app/test/**'
+      - 'app/pubspec*'
+      - 'packages/**'
+      - '.github/workflows/kiko-flutter.yml'
+permissions:
+  contents: read
+jobs:
+  flutter:
+    if: github.repository == 'xbu080675-creator/dsh-Go-Kiko'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: app
+      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github
+        working-directory: app
+      - run: flutter test --no-pub test/plugins/github
+        working-directory: app

@@ -8,11 +8,9 @@ on:
     branches: ['development/kiko']
     paths:
       - '.github/workflows/kiko-baseline.yml'
-      - 'app/**'
-      - 'packages/**'
       - 'runtime/**'
-      - 'tooling/**'
-      - 'sdk/**'
+      - 'tooling/build-apk.sh'
+      - 'tooling/check_runtime_bundle.py'
 permissions:
   contents: read
 concurrency:
