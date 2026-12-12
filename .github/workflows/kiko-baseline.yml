@@ -1,0 +1,122 @@
+# Independent fork baseline. Deliberately no release, signing secret or APK upload.
+# Upstream's original artwork may be used to build/test the repository; a
+# derivative APK must not be distributed before the separate asset review.
+name: Kiko Android baseline (internal compile only)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['development/kiko']
+    paths:
+      - '.github/workflows/kiko-baseline.yml'
+      - 'app/**'
+      - 'packages/**'
+      - 'runtime/**'
+      - 'tooling/**'
+      - 'sdk/**'
+permissions:
+  contents: read
+concurrency:
+  group: kiko-baseline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    if: github.repository == 'xbu080675-creator/dsh-Go-Kiko'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      FLUTTER_VERSION: 3.47.7
+      NODE_VERSION: 24.22.1
+      TZ: Asia/Shanghai
+      DSH_BETA_TOKEN_FILE: ''
+      RUNTIME_LAYERS: '0'
+      COMPRESS: xz
+      GRADLE_OPTS: -Xmx2560m -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Prepare Android SDK and Linux runtime tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends zstd xz-utils file gpgv
+          ext=$(find "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main" -name 'FlutterExtension.*' -print -quit)
+          test -n "$ext"
+          ndk=$(grep -oE 'ndkVersion[^"]*"[0-9.]+"' "$ext" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          api=$(grep -oE 'compileSdkVersion[^0-9]*[0-9]+' "$ext" | grep -oE '[0-9]+$' | head -1)
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-$api" "build-tools;$api.0.0" "ndk;$ndk" "cmake;3.22.1"
+          flutter config --no-analytics --android-sdk "$ANDROID_HOME"
+          flutter --version
+          java -version
+      - name: Restore exact complete ARM64 bundle
+        id: guest
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/out/arm64-v8a
+          key: kiko-guest-v1-${{ runner.os }}-${{ runner.arch }}-arm64-xz-monolithic-${{ hashFiles('runtime/**', 'tooling/check_runtime_bundle.py') }}
+      - name: Restore upstream verified download cache on a bundle miss
+        if: steps.guest.outputs.cache-hit != 'true'
+        id: downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/.cache
+          key: kiko-runtime-inputs-v1-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**') }}
+          restore-keys: kiko-runtime-inputs-v1-
+      - name: Build ARM64 runtime only on bundle miss
+        if: steps.guest.outputs.cache-hit != 'true'
+        run: bash runtime/build-runtime.sh arm64-v8a
+      - name: Verify runtime archive and launcher checksums
+        run: python3 -I tooling/check_runtime_bundle.py arm64
+      - name: Cache verified complete runtime
+        if: steps.guest.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/out/arm64-v8a
+          key: ${{ steps.guest.outputs.cache-primary-key }}
+      - name: Cache verified download inputs
+        if: steps.guest.outputs.cache-hit != 'true' && steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/.cache
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
+      - name: Resolve locked Dart dependencies and analyze
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+      - name: Compile upstream side-by-side baseline without proprietary companion or beta token
+        run: bash tooling/build-apk.sh -f arm64 --side --no-companion --no-star --keep-daemon
+      - name: Record compile evidence without publishing an APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          test -s "$apk"
+          mkdir -p baseline-report
+          sha256sum "$apk" > baseline-report/APK-SHA256.txt
+          wc -c < "$apk" > baseline-report/APK-BYTES.txt
+          printf '%s\n' "$GITHUB_SHA" > baseline-report/COMMIT.txt
+          cp runtime/out/arm64-v8a/assets/runtime/manifest.json baseline-report/runtime-manifest.json
+          if [ -f runtime/out/arm64-v8a/build-report.json ]; then
+            cp runtime/out/arm64-v8a/build-report.json baseline-report/runtime-build-report.json
+          fi
+      - name: Upload compile evidence only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kiko-baseline-report
+          path: baseline-report/
+          if-no-files-found: error

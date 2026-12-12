@@ -1,0 +1,38 @@
+# Kiko 移动 AI 工作站｜新底座开发总纲（2026-12-12）
+
+> Kiko 暂为 Fork 仓库代称，不是已定稿产品名，不是旧 Kiko-ai 项目。
+> 开发仓库：https://github.com/xbu080675-creator/dsh-Go-Kiko
+> 开发分支：development/kiko；main 保留上游跟踪，不直接修改。
+> 上游：ccch1mneyyy/dsh-Go v1.8.2，提交 2a5a8514ca31769e064af496e60042e4b87600f0。
+
+## 1. 路线决议
+
+用户确认与原作者群、管理团队沟通后，允许遵守协议进行二次开发。继承 DSH Go 成熟 Flutter/Android Kotlin、Harness bridge/runtime、插件、酒馆、手机操控、远程及更新能力，停止旧工程重复实现。此为用户提供的沟通事实，不替代素材授权。旧 React/Capacitor 仓库保留：[迁移决议](https://github.com/xbu080675-creator/chat-demo-deepseek-android/blob/92a38256ae171e9b8ec91aa5314eacd0b9ac6da7/docs/DSH-GO-MIGRATION.zh-CN.md)、[旧全量需求总纲](https://github.com/xbu080675-creator/chat-demo-deepseek-android/blob/33eef85712dcc137ddcb7d791620eba5315a3ed4/docs/DEVELOPMENT.zh-CN.md)。不覆盖旧数据或签名、不强制卸载。
+
+## 2. 上游基线与版本
+
+- v1.8.2 是正式 tag 对应提交；Fork 的 main 比该版本领先39个提交，不把 main 的未验代码直接当正式底座。该 commit 已可从 Fork 访问，独立开发分支从它开始。
+- Flutter 3.47.7 / Dart ^3.13.4 / JDK 17 / Android API26+ / ARM64 优先。runtime/build-runtime.sh 默认 DSH 0.2.2-rc.1、Node 24.22.1、runtime revision r15。保留原补丁、锁、ABI 和运行时安装/恢复路径；不因旧工程使用更新 SDK 就直接替换。
+- 下一引擎候选 0.3.0-alpha.1，官方提交 741a7ae1a55f760398cf93ae3fd9dbd97cb07e90。对照现有 runtime/patches、Web/RPC、session projection、插件、设备与事件恢复逐项适配。旧项目 Linux 兼容通过并不证明本底座能用；新候选单独构建/测试/回退。
+
+## 3. 合规、品牌和发布门
+
+保留 LICENSE（AGPL-3.0）、原作者署名、提交历史、THIRD_PARTY_NOTICES，sdk/ 与 examples/ 原 MIT 许可。再分发时提供对应源码及必要构建资料，并遵守适用 AGPL 网络交互条款。品牌、美术单独按 ASSETS.md，原仓库仅构建/测试许可不等于衍生产品再发行。公开发布前，替换品牌 glyph、图标、桌宠、贴纸、社群二维码及页面展示资源，或取得明确单独授权。大肥鱼与酒馆角色分离；旧大肥鱼资源另核 CC BY-NC-SA 4.0 授权链，不把非商业素材默认纳入 AGPL。
+
+建立独立 appId、签名、更新源、社区与服务配置。保留 Kotlin namespace 等内部接口直至审计完成；包名、快捷方式、intent/provider authority、Shizuku/ADB、文件/bridge、deeplink 均须回归。未明确授权使用上游内测 token、签名、远程服务或品牌，不嵌入；不冒充官方。首次独立 APK 与原 DSHGo、旧工程并行安装，用户显式导入数据，禁止自动搬取私有凭据。产品名、版本号和永久 package 尚未定。
+
+## 4. 构建策略
+
+新 workflow .github/workflows/kiko-baseline.yml 使用 GitHub hosted Linux x86_64，不使用原作者 self-hosted release runner 或任何签名 secret。首次只编译上游 side-by-side baseline（仍是上游测试包名，不能作为独立发行包），关闭 companion、beta token 和 star prompt；不上传 APK、不创建 Release，只保留编译报告、APK 字节数/hash、commit、runtime manifest。上游 CI 不自动迁入发布流程。Fork 的 Actions 需启用；没有实际工作流结果就不能宣称通过。
+
+完整 ARM64 guest 按 runtime 源码及固定工具参数精确缓存；校验不省略，普通 UI/业务修改命中缓存时不重新构建 Linux。cache miss 才构建；hash 不匹配失败，不使用旧缓存降级。缓存的首次生成、命中率及空间效果均待 CI 证据。后续独立 runtime/artifact 发布与缓存有效期策略、签名与增量 APK、分层升级另行验证。用户端继承首次引导后台安装、就绪检查、同版本复用与恢复，不要求每次运行全量验收。
+
+## 5. 功能优先级
+
+P0：原版基线编译/真机、品牌及数据隔离、独立 CI 与签名、Harness 新版适配、保留动态 composer/dock/桌宠/后台引导。
+P1：全面梳理已有模型档案、费用统计、消息/代码渲染、持久工作区、真实会话/工具、插件、手机操作与更新；继承现成实现，只改缺口；必要功能不得退化。
+P2：增强 SillyTavern 角色卡/世界书/预设/变量/扩展运行兼容，角色与 Agent 双向授权协作；长期记忆、跨模型编排、工作流、定时自动化、智能家居。完整多模态生成长期后置，图片和文档读取正常推进。伙伴社交玩法不作为核心发布门槛。
+
+## 6. 证据与接续
+
+D=设计、C=代码、T=测试、V=真机、R=可发行。继承不等于 V/R。当前已创建 Fork、独立分支、基线编译工作流（C），无新 APK、无新真机证据。先检查 Actions 是否启用、运行日志与失败步骤；再审计应用标识和资源、建立独立发行包。不自行修改上游 main，不强推，不将旧工程用户数据直接迁移。文档随着实际提交更新，不用计划冒充结果。
