@@ -63,7 +63,19 @@ jobs:
           command -v sdkmanager
           test -n "$api" && test -n "$ndk"
           # The setup action has already accepted the SDK licenses.
+          tawc_ndk=$(python3 -c 'import json; print(json.load(open("runtime/tawcroot/source.json"))["ndkVersion"])')
+          test -n "$tawc_ndk"
           sdkmanager "platforms;android-$api" "build-tools;$api.0.0" "ndk;$ndk" "cmake;3.22.1"
+          if [ "$tawc_ndk" != "$ndk" ]; then
+            sdkmanager "ndk;$tawc_ndk"
+          fi
+          # The hosted runner exports its own ANDROID_NDK_HOME. The tawcroot
+          # builder prioritizes that variable over the pinned SDK directory.
+          tawc_home="$ANDROID_HOME/ndk/$tawc_ndk"
+          test -x "$tawc_home/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          grep -Eq "^Pkg.Revision[[:space:]]*=[[:space:]]*${tawc_ndk//./\\.}[[:space:]]*$" "$tawc_home/source.properties"
+          echo "ANDROID_NDK_HOME=$tawc_home" >> "$GITHUB_ENV"
+          echo "Flutter NDK: $ndk; tawcroot NDK: $tawc_ndk"
           flutter config --no-analytics --android-sdk "$ANDROID_HOME"
           flutter --version
           java -version

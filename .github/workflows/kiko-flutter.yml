@@ -29,5 +29,15 @@ jobs:
         working-directory: app
       - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github
         working-directory: app
+      - name: Install required upstream CJK test fonts
+        run: |
+          set -euo pipefail
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-cjk-extra
+          font_dir=/usr/share/fonts/opentype/noto
+          for weight in Light Regular Bold; do
+            test -s "$font_dir/NotoSansCJK-$weight.ttc"
+          done
+          echo "DSH_TEST_FONT_DIR=$font_dir" >> "$GITHUB_ENV"
       - run: flutter test --no-pub test/plugins/github
         working-directory: app

@@ -50,3 +50,5 @@ D=设计、C=代码、T=测试、V=真机、R=可发行。继承不等于 V/R。
 CI 48957311124 已通过 SDK 初始化，失败于 Termux 下架 PRoot .104（HTTP 404）。同步上游 9b8313aebc4b383b0465953786260e20e392c933 的 .105 两 ABI、源码 zip 三个 SHA256 与配套说明/测试；Harness/Node 保持原 pin。普通 Flutter 改动由独立 feature workflow 检查，不重新构建 guest；Android 基线改为运行时/相关构建脚本变更触发或手动执行，保留完整 guest 缓存。首轮 Android 仍未通过，新的 Dart 实现尚未真机测试，不发行 APK。
 
 CI 补充：48960873838 已成功构建并校验 ARM64 guest（rootfs 148.4 MiB 压缩、745.5 MiB 解包），完整运行时和下载输入缓存保存成功；Android 与 Flutter 检查 48960874014 都仅因新 GitHub 页面三处 curly_braces_in_flow_control_structures lint 失败，尚未执行 APK 编译与单测。本次修复三处大括号，保留 lint 门禁，把 Dart analyze 提前到 guest 恢复/构建之前。运行时源码、固定版本和缓存键不变，后续实际命中与测试结果以 CI 为准。
+
+CI 补充（66951c7）：48963881806 全量 analyze 通过，完整 ARM64 guest 缓存命中且校验通过，跳过运行时重建；APK 停在 tawcroot 固定 NDK 28.2.13676358 与 hosted runner 默认 NDK 不一致。48963881775 定向 analyze 通过，单测在全局字体加载器因 NotoSansCJK-Light.ttc 缺失而未执行。修复：SDK 并装 Flutter 与 tawcroot 固定 NDK，显式 ANDROID_NDK_HOME 指向后者并验证版本；Flutter CI 安装 CJK 正常及扩展字体、设置 DSH_TEST_FONT_DIR 并检查三字重。未修改运行时、未放宽测试、未移除原生组件。待新 CI 验证。
