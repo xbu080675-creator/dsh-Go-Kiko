@@ -278,6 +278,9 @@ for i in "${!flavors[@]}"; do
     [[ $badge == *"versionCode='$code'"* && $badge == *"versionName='$name'"* ]] ||
       die "$f: APK says ${badge:-nothing}; expected versionName '$name' versionCode '$code'"
   fi
+  if ((kiko)); then
+    python3 -I "$ROOT/tooling/check_kiko_apk_assets.py" "$apk" --staged "$APP/assets" || die "$f: Kiko asset gate"
+  fi
   built+=("$apk")
 done
 

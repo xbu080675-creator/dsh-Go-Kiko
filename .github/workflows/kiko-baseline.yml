@@ -11,6 +11,7 @@ on:
       - 'runtime/**'
       - 'app/android/**'
       - 'tooling/build-apk.sh'
+      - 'tooling/check_kiko_apk_assets.py'
       - 'tooling/kiko-art/**'
       - 'app/lib/pets/**'
       - 'app/pubspec.yaml'
@@ -105,7 +106,7 @@ jobs:
             ~/.gradle/wrapper
           key: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
           restore-keys: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Prepare temporary Kiko launcher and community pet assets
+      - name: Stage Kiko launcher, community pet and replacement artwork
         run: /usr/bin/python3 tooling/kiko-art/prepare_internal_assets.py
       - name: Resolve locked Dart dependencies and analyze
         working-directory: app
@@ -161,6 +162,7 @@ jobs:
           apk=app/build/app/outputs/flutter-apk/app-arm64-release.apk
           test -s "$apk"
           mkdir -p baseline-report
+          python3 -I tooling/check_kiko_apk_assets.py "$apk" --staged app/assets > baseline-report/asset-audit.json
           sha256sum "$apk" > baseline-report/APK-SHA256.txt
           wc -c < "$apk" > baseline-report/APK-BYTES.txt
           printf '%s\n' "$GITHUB_SHA" > baseline-report/COMMIT.txt

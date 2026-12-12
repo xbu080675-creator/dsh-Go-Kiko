@@ -37,6 +37,7 @@ import zipfile
 import apk_delta
 from check_apk_jni import ApkJniError, check_apk_jni
 from build_number import MAX_VERSION_CODE, decode
+from check_kiko_apk_assets import KikoAssetError, check_kiko_assets
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FLAVORS = ("arm64", "x64")
@@ -386,7 +387,9 @@ def main() -> None:
             with zipfile.ZipFile(path) as apk:
                 check_abis(flavor, apk.namelist())
             check_apk_jni(path)
-    except (ReleaseError, ApkJniError) as e:
+            if channel == "kiko":
+                check_kiko_assets(path)
+    except (ReleaseError, ApkJniError, KikoAssetError) as e:
         sys.exit(str(e))
 
     args.out.mkdir(parents=True, exist_ok=True)

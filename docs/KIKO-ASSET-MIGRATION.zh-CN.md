@@ -17,3 +17,7 @@
 首次基线 CI 48953903970 失败于 SDK 工具准备：sdkmanager command not found (127)。新增固定 Android setup action，重新触发内部编译。仍不分发含上游专属素材的 APK；品牌、签名、渠道及资产门禁完成前不能发布独立产品。
 
 第二次基线 CI 48955518508 失败于 setup-android：默认 packages 为 `tools platform-tools`，Google SDK 已不提供 `tools`。按该固定 action 的 action.yml 显式设置 packages: platform-tools，保留后续精确 API/NDK/CMake 安装，去掉重复 license 检查。此次修复不改 runtime 源码或缓存 key，不重跑美术包。美术包 CI 48955518555 已通过转换、ZIP 完整性检查及 artifact 上传（16608484222），真机导入待验证。
+
+### Kiko Android 打包资源第一批清理
+
+一次性构建目录的 staging 不再把 Deepy、原鲸娘、小粉鱼列入 pubspec；保留社区大肥鱼（CC BY-NC-SA 4.0、署名及来源）和用户导入框架。原 upstream Star 两张贴纸及四档鲸尾活动精灵图替换为原创几何 K，沿用原有图像入口、帧数、帧时长、渐变和速度机制。此处更换的是提示图形，不是桌宠动画。APK gate 检查三个旧宠物目录、专有 companion ZIP、旧图像的固定 blob 身份、社区包署名及动画文件、活动图集约定；构建时额外比对实际 ZIP 与 staging 字节。CI 输出 asset-audit.json，候选打包也执行该门禁。原仓库素材、其他平台、启动动效及剩余服务仍须审计；该门禁只覆盖列明项目，不授权公开发行，也不保证 CC 非商业素材可用于商业发布。
