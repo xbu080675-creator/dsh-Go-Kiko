@@ -149,7 +149,7 @@ class UpdateChecker {
     try {
       final json = jsonDecode(body);
       final release = switch (endpoint.kind) {
-        EndpointKind.githubApi => parseGithubRelease(json),
+        EndpointKind.githubApi => parseGithubRelease(json, repo: sources.repo),
         EndpointKind.manifest => parseUpdateManifest(json, base: endpoint.url, repo: sources.repo),
       };
       if (sources.forkOnly &&

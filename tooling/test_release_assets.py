@@ -34,6 +34,7 @@ from release_assets import (
     release_build,
     remember_run_apk,
     unique_delta_labels,
+    verify_kiko_signer,
 )
 
 # Stands in for gh: `release list` prints $FAKE_RELEASES, `release download`
@@ -73,6 +74,40 @@ def apk(path, seed, *, libapp_seed=None):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class KikoSignerTest(unittest.TestCase):
+    def test_only_the_pinned_release_signer_is_accepted(self):
+        digest = "ab" * 32
+        result = mock.Mock(returncode=0, stdout=(
+            "Signer #1 certificate DN: CN=Kiko Release\n"
+            f"Signer #1 certificate SHA-256 digest: {digest}\n"
+        ))
+        with mock.patch("release_assets.subprocess.run", return_value=result) as run:
+            verify_kiko_signer("apksigner", pathlib.Path("app.apk"), digest)
+            run.assert_called_once()
+            with self.assertRaisesRegex(ReleaseError, "does not match"):
+                verify_kiko_signer("apksigner", pathlib.Path("app.apk"), "cd" * 32)
+            result.stdout += f"Signer #2 certificate SHA-256 digest: {digest}\n"
+            with self.assertRaisesRegex(ReleaseError, "does not match"):
+                verify_kiko_signer("apksigner", pathlib.Path("app.apk"), digest)
+
+    def test_bad_signature_and_debug_signer_are_refused(self):
+        digest = "ab" * 32
+        result = mock.Mock(returncode=1, stdout="")
+        with mock.patch("release_assets.subprocess.run", return_value=result):
+            with self.assertRaisesRegex(ReleaseError, "verification failed"):
+                verify_kiko_signer("apksigner", pathlib.Path("app.apk"), digest)
+            result.returncode = 0
+            result.stdout = ("Signer #1 certificate DN: CN=Android Debug,O=Android,C=US\n"
+                             f"Signer #1 certificate SHA-256 digest: {digest}\n")
+            with self.assertRaisesRegex(ReleaseError, "debug certificates"):
+                verify_kiko_signer("apksigner", pathlib.Path("app.apk"), digest)
+
+    def test_kiko_package_is_isolated(self):
+        check_package("kiko", "arm64", "io.github.xbu080675.kiko.internal")
+        with self.assertRaises(ReleaseError):
+            check_package("kiko", "arm64", "io.github.ccch1mneyyy.dsh_app")
 
 
 class ReleaseBuildTest(unittest.TestCase):

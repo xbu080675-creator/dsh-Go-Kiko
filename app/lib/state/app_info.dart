@@ -17,11 +17,12 @@ abstract final class AppInfo {
 
   /// The app's name as the phone shows it: launcher, Recents, notifications, system
   /// settings, the licence page. Matches `android:label` in AndroidManifest.xml.
-  static const name = 'DSH Go';
+  static const isKiko = bool.fromEnvironment('KIKO_INTERNAL_BUILD');
+  static const name = isKiko ? 'Kiko 内测' : 'DSH Go';
 
   /// The in-app wordmark: the drawer's lockup, the welcome page and the brand mark's
   /// spoken label.
-  static const wordmark = 'DSH';
+  static const wordmark = isKiko ? 'Kiko' : 'DSH';
 
   /// Required wording: the app is built on DSH but is not an official DeepSeek product.
   /// Shown on the About and licence pages.
@@ -34,8 +35,8 @@ abstract final class AppInfo {
   static const officialRepo = updateRepo;
   static const officialRepoHost = 'github.com/$officialRepo';
   static const officialRepoUrl = 'https://github.com/$officialRepo';
-  static const officialWebsiteHost = 'go.chimneys.ai';
-  static const officialWebsiteUrl = updateMirrorOrigin;
+  static const officialWebsiteHost = isKiko ? officialRepoHost : 'go.chimneys.ai';
+  static const officialWebsiteUrl = isKiko ? officialRepoUrl : updateMirrorOrigin;
 
   /// The original DSH Go author and their personal profiles, not project pages.
   static const author = 'ccch1mneyyy';

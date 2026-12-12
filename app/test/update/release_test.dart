@@ -1,12 +1,33 @@
 import 'dart:convert';
 
 import 'package:dsh_app/update/release.dart';
+import 'package:dsh_app/update/update_config.dart';
 import 'package:dsh_app/update/version.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
 void main() {
+  test('Kiko release names resolve only on its own channel', () {
+    final manifest = parseUpdateManifest({
+      'version': '1.8.3+12122030',
+      'assets': {
+        'arm64': {'sha256': 'a' * 64},
+      },
+    }, repo: kikoUpdateRepo);
+    final asset = manifest.apkFor(ApkFlavor.arm64)!;
+    expect(asset.name, 'kiko-1.8.3-arm64.apk');
+    expect(asset.url.toString(), 'https://github.com/$kikoUpdateRepo/releases/download/v1.8.3/${asset.name}');
+    final json = {
+      'tag_name': 'v1.8.3',
+      'assets': [
+        {'name': asset.name, 'browser_download_url': asset.url.toString(), 'digest': 'sha256:${'a' * 64}'},
+      ],
+    };
+    expect(parseGithubRelease(json, repo: kikoUpdateRepo).apkFor(ApkFlavor.arm64)?.sha256, 'a' * 64);
+    expect(parseGithubRelease(json).apks, isEmpty);
+  });
+
   group('GitHub releases/latest', () {
     final release = parseGithubRelease(jsonDecode(fixture('github_release.json')));
 

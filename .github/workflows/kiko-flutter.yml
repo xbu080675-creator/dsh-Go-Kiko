@@ -8,6 +8,8 @@ on:
       - 'app/test/**'
       - 'app/pubspec*'
       - 'packages/**'
+      - 'tooling/release_assets.py'
+      - 'tooling/test_release_assets.py'
       - '.github/workflows/kiko-flutter.yml'
 permissions:
   contents: read
@@ -28,9 +30,10 @@ jobs:
           flutter-version: '3.47.7'
           channel: stable
           cache: true
+      - run: python3 -m unittest discover -s tooling -p test_release_assets.py
       - run: flutter pub get --enforce-lockfile
         working-directory: app
-      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart lib/update/checker.dart lib/update/release.dart test/update/mirror_config_test.dart
+      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart lib/update/checker.dart lib/update/release.dart lib/state/app_info.dart lib/ui/shell/brand_mark.dart test/update/mirror_config_test.dart test/update/release_test.dart
         working-directory: app
       - name: Install required upstream CJK test fonts
         run: |

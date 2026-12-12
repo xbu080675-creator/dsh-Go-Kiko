@@ -41,9 +41,10 @@ from build_number import MAX_VERSION_CODE, decode
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FLAVORS = ("arm64", "x64")
 FLAVOR_ABI = {"arm64": "arm64-v8a", "x64": "x86_64"}
-CHANNEL_PACKAGES = {"release": "io.github.ccch1mneyyy.dsh_app", "run": "io.github.ccch1mneyyy.dsh_app.run"}
-CHANNEL_PREFIX = {"release": "dsh-go", "run": "dsh-run"}
-CHANNEL_TITLE = {"release": "DSH Go", "run": "DSH Run"}
+CHANNEL_PACKAGES = {"release": "io.github.ccch1mneyyy.dsh_app", "run": "io.github.ccch1mneyyy.dsh_app.run", "kiko": "io.github.xbu080675.kiko.internal"}
+CHANNEL_PREFIX = {"release": "dsh-go", "run": "dsh-run", "kiko": "kiko"}
+CHANNEL_TITLE = {"release": "DSH Go", "run": "DSH Run", "kiko": "Kiko"}
+KIKO_REPO = "xbu080675-creator/dsh-Go-Kiko"
 REPO = "ccch1mneyyy/dsh-go"
 VERSION_RE = re.compile(r"^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\+(\d+))?$")
 BADGING_RE = re.compile(r"^package: .*?\bversionCode='(\d*)' versionName='([^']*)'", re.MULTILINE)
@@ -120,6 +121,24 @@ def check_package(channel: str, flavor: str, package_name: str) -> None:
     expected = CHANNEL_PACKAGES[channel]
     if package_name != expected:
         raise ReleaseError(f"{flavor}: APK package is {package_name!r}, expected {expected!r} for --channel {channel}")
+
+
+def verify_kiko_signer(apksigner: str, apk: pathlib.Path, expected: str) -> None:
+    """Accept exactly one verified signer matching the pinned release certificate."""
+    expected = expected.replace(":", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ReleaseError("Kiko requires a SHA-256 release certificate fingerprint")
+    result = subprocess.run(
+        [apksigner, "verify", "--print-certs", str(apk)], capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise ReleaseError("Kiko APK signature verification failed")
+    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$",
+                         result.stdout, re.MULTILINE)
+    if [s.lower() for s in signers] != [expected]:
+        raise ReleaseError("Kiko APK signer does not match the pinned release certificate")
+    if re.search(r"^Signer #\d+ certificate DN: .*CN=Android Debug(?:,|$)", result.stdout, re.MULTILINE):
+        raise ReleaseError("Kiko release preparation rejects Android debug certificates")
 
 
 def release_build(name: str, expected: int | None, apks: dict[str, tuple[str, int]]) -> int:
@@ -282,15 +301,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--channel",
-        choices=("release", "run"),
+        choices=("release", "run", "kiko"),
         default="release",
-        help="release (DSH Go, default) or run (standalone DSH Run preview track)",
+        help="release (DSH Go), run (DSH Run), or kiko (local signed release candidate)",
     )
     parser.add_argument(
         "--version",
         help="X.Y.Z[-pre][+build]; default: app/pubspec.yaml's name. The build number is read from the APKs; "
         "a +build given here must match them.",
     )
+    parser.add_argument("--signer-sha256", help="Kiko: pinned release certificate SHA-256 (not the APK hash)")
     parser.add_argument("--notes", type=pathlib.Path, help="Markdown release notes (shown in the app)")
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "dist")
     parser.add_argument("--base-url", help="absolute or relative URL prefix for the APKs in update.json")
@@ -318,6 +338,13 @@ def main() -> None:
     args = parser.parse_args()
 
     channel = args.channel
+    if channel == "kiko":
+        if not args.signer_sha256:
+            parser.error("--channel kiko requires --signer-sha256")
+        if args.base_url or args.delta_from != 0 or args.delta_apk:
+            parser.error("Kiko requires --delta-from 0 and official GitHub assets; no delta/base URL yet")
+        if args.out.exists() and any(args.out.iterdir()):
+            parser.error("Kiko candidate output directory must be empty")
     prefix = CHANNEL_PREFIX[channel]
     app_title = CHANNEL_TITLE[channel]
     full = args.version or pubspec_version()
@@ -348,6 +375,13 @@ def main() -> None:
         for flavor, (pkg, _, _) in badgings.items():
             check_package(channel, flavor, pkg)
         build = release_build(name, expected, {flavor: (ver, code) for flavor, (_, ver, code) in badgings.items()})
+        if channel == "kiko":
+            sibling = pathlib.Path(aapt2).with_name("apksigner.bat" if sys.platform == "win32" else "apksigner")
+            apksigner = str(sibling) if sibling.is_file() else shutil.which("apksigner")
+            if not apksigner:
+                raise ReleaseError("Android SDK apksigner not found")
+            for path in sources.values():
+                verify_kiko_signer(apksigner, path, args.signer_sha256)
         for flavor, path in sources.items():
             with zipfile.ZipFile(path) as apk:
                 check_abis(flavor, apk.namelist())
@@ -424,7 +458,8 @@ def main() -> None:
         if args.base_url and "arm64" in assets:
             manifest["page"] = args.base_url.rstrip("/") + "/" + assets["arm64"]["name"]
     else:
-        manifest["page"] = f"https://github.com/{REPO}/releases/tag/{tag}"
+        repo = KIKO_REPO if channel == "kiko" else REPO
+        manifest["page"] = f"https://github.com/{repo}/releases/tag/{tag}"
     if patches:
         manifest["patches"] = {"arm64": patches}
     (args.out / "update.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -440,6 +475,8 @@ def main() -> None:
     print("  update.json")
     if channel == "run":
         print(f"\nCF_TOKEN_FILE=<file> services/share-worker/scripts/publish-release.sh {args.out} --run")
+    elif channel == "kiko":
+        print("Local candidate only: asset licensing and device update review required before distribution.")
     else:
         notes = f" --notes-file {args.notes}" if args.notes else ""
         print(f"\ngh release create {tag} {args.out}/* --repo {REPO} --title 'DSH Go {name}'{notes}")

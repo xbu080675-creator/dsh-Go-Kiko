@@ -31,12 +31,12 @@ class BrandMark extends StatelessWidget {
   final bool tile;
 
   /// Width / height of the glyph.
-  static const aspect = BrandGlyph.aspect;
+  static const aspect = AppInfo.isKiko ? 47 / 52 : BrandGlyph.aspect;
 
   /// The glyph's visual centre, the area centroid of its ink, as fractions of its
   /// width and height from the top left. A little below the box's centre: the body
   /// carries the weight.
-  static final visualCentre = Offset(
+  static final visualCentre = AppInfo.isKiko ? const Offset(0.43, 0.5) : Offset(
     (BrandGlyph.centroid.dx - BrandGlyph.box.left) / BrandGlyph.box.width,
     (BrandGlyph.centroid.dy - BrandGlyph.box.top) / BrandGlyph.box.height,
   );
@@ -60,13 +60,59 @@ class BrandMark extends StatelessWidget {
       image: true,
       child: CustomPaint(
         size: tile ? Size.square(size) : Size(size * aspect, size),
-        painter: _BrandPainter(style, color),
+        painter: AppInfo.isKiko ? _KikoBrandPainter(style, color) : _BrandPainter(style, color),
       ),
     );
   }
 }
 
 enum _Style { light, dark, mono, tile }
+
+/// Original Kiko launcher geometry, in the same 108-unit grid as its Android icon.
+class _KikoBrandPainter extends CustomPainter {
+  const _KikoBrandPainter(this.style, this.color);
+
+  final _Style style;
+  final Color? color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    if (style == _Style.tile) {
+      final tile = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.width * 0.22));
+      canvas.drawRRect(tile, Paint()..color = const Color(0xff425b91));
+      canvas.scale(size.width / 84, size.height / 84);
+      canvas.translate(-12, -12);
+    } else {
+      canvas.scale(size.height / 52);
+      canvas.translate(-34, -28);
+    }
+    final path = Path()
+      ..moveTo(34, 28)
+      ..lineTo(45, 28)
+      ..lineTo(45, 49)
+      ..lineTo(66, 28)
+      ..lineTo(80, 28)
+      ..lineTo(56, 52)
+      ..lineTo(81, 80)
+      ..lineTo(66, 80)
+      ..lineTo(45, 56)
+      ..lineTo(45, 80)
+      ..lineTo(34, 80)
+      ..close();
+    final tint = switch (style) {
+      _Style.tile => const Color(0xfff1f7ff),
+      _Style.dark => const Color(0xffafc9ff),
+      _Style.light => const Color(0xff425b91),
+      _Style.mono => color!,
+    };
+    canvas.drawPath(path, Paint()..color = tint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_KikoBrandPainter oldDelegate) => oldDelegate.style != style || oldDelegate.color != color;
+}
 
 class _BrandPainter extends CustomPainter {
   const _BrandPainter(this.style, this.color);

@@ -70,3 +70,12 @@ CI 48969912214 在 Android SDK/Linux 工具准备阶段因 hosted runner 的 Mic
 ## 10. 第一批独立资源（编译内测，不发行）
 
 Kiko 内测构建通过 prepare_internal_assets.py 在一次性工作树生成四套独立 K 字形 Android 启动器资源（含五密度、圆形、adaptive foreground、Android 13 monochrome）；保留原背景与主题框架。调用固定源转换器，校验 SHA1、尺寸、透明通道及 ZIP，解包社区大肥鱼到独立 ID community-whale-girl，附署名及来源；临时 pubspec 增加该目录。Dart 内测 define 默认选中且 picker 仅显示该内置宠物，其他构建默认行为不变。原桌宠资源仍在 APK 中以兼容未审计的入口；原 Flutter brand glyph、星标贴纸、鲸尾、社群资源、跨平台标识仍未清理。新内测资源为临时方案，不是正式品牌，不上传 APK、不创建 Release；不宣称真机、浮窗或完整授权验收通过。Linux runtime 缓存键不变。脚本明确修改一次性 checkout（不要在主工作树运行）；CI 每次可重现生成，非商业素材独立保留许可。待 CI 验证。
+
+
+### Kiko 独立签名与本地发行候选
+
+当前内测包名保持 `io.github.xbu080675.kiko.internal`；正式包名和版本命名仍待确认。使用自己持久保存的 release keystore，在本机按 Gradle 原有 key.properties 配置；不要将私钥、密码或 key.properties 提交仓库。先在一次性 checkout 执行素材准备，再构建 `bash tooling/build-apk.sh -f arm64 --kiko-signed-updates --no-companion --no-star`。签名未配置时拒绝构建。普通 `--kiko-internal` 仍关闭更新。
+
+候选打包：`python3 tooling/release_assets.py --channel kiko --delta-from 0 --signer-sha256 <固定发布证书SHA256> --out dist-kiko`。指纹从自己已确认的发布证书获取，不从待验 APK 自证；工具验证签名、唯一签名者、非 Android Debug、包名、版本、ABI、JNI，生成 kiko 命名 APK、SHA256SUMS 和 update.json。输出目录须为空；该通道不查询上游 release、不生成 delta、不自动上传、不打印发布命令。客户端识别 kiko 命名的 APK，旧内测清单仍可解析。
+
+应用名称和 BrandMark 在 Kiko 内测定义下使用独立 K 字形，原作者署名保留。仍有上游受限资源、默认服务及界面文字待审，不能把本地候选等同于可分发发行包。签名连续性、真机覆盖安装和首次正式 Release 均未验证。

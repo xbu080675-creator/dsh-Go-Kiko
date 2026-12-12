@@ -24,9 +24,11 @@ enum ApkFlavor {
 
 /// File name of the APK for [version] and [flavor]: `dsh-go-1.2.0-arm64.apk`.
 /// No build number: GitHub rewrites `+` in asset names.
-String apkAssetName(AppVersion version, ApkFlavor flavor) => 'dsh-go-${version.name}-${flavor.name}.apk';
+String apkAssetName(AppVersion version, ApkFlavor flavor, {String repo = updateRepo}) =>
+    '${repo == kikoUpdateRepo ? 'kiko' : 'dsh-go'}-${version.name}-${flavor.name}.apk';
 
 final _apkAssetPattern = RegExp(r'^dsh-go-(.+)-(arm64|x64)\.apk$');
+final _kikoApkAssetPattern = RegExp(r'^kiko-(.+)-(arm64|x64)\.apk$');
 
 /// What a manifest may name a file: it becomes a path in the download
 /// directory, so nothing that climbs out of it.
@@ -191,7 +193,7 @@ String? normalizeSha256(Object? value) {
 
 /// Parses a GitHub `releases/latest` body. Throws [FormatException] when it
 /// isn't a usable release (draft, unparsable tag).
-ReleaseInfo parseGithubRelease(Object? json) {
+ReleaseInfo parseGithubRelease(Object? json, {String repo = updateRepo}) {
   if (json is! Map) throw const FormatException('release is not an object');
   if (json['draft'] == true) throw const FormatException('draft release');
   final tag = json['tag_name'];
@@ -207,7 +209,7 @@ ReleaseInfo parseGithubRelease(Object? json) {
       checksums = url;
       continue;
     }
-    final match = _apkAssetPattern.firstMatch(name);
+    final match = (repo == kikoUpdateRepo ? _kikoApkAssetPattern : _apkAssetPattern).firstMatch(name);
     final flavor = ApkFlavor.fromName(match?.group(2));
     if (flavor == null) continue;
     apks[flavor] = ReleaseAsset(
@@ -248,7 +250,7 @@ ReleaseInfo parseUpdateManifest(Object? json, {Uri? base, String repo = updateRe
     for (final MapEntry(:key, :value) in assets.entries) {
       final flavor = ApkFlavor.fromName(key as String?);
       if (flavor == null || value is! Map) continue;
-      final name = value['name'] as String? ?? apkAssetName(version, flavor);
+      final name = value['name'] as String? ?? apkAssetName(version, flavor, repo: repo);
       final raw = value['url'] as String?;
       final url = raw == null ? releaseTaggedAsset(repo, tag, name) : (base?.resolve(raw) ?? Uri.tryParse(raw));
       if (url == null || !url.hasScheme || !_fileName.hasMatch(name)) continue;
