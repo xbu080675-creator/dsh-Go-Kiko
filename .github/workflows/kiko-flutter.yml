@@ -30,7 +30,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
         working-directory: app
-      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github
+      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart test/update/mirror_config_test.dart
         working-directory: app
       - name: Install required upstream CJK test fonts
         run: |
@@ -42,5 +42,5 @@ jobs:
             test -s "$font_dir/NotoSansCJK-$weight.ttc"
           done
           echo "DSH_TEST_FONT_DIR=$font_dir" >> "$GITHUB_ENV"
-      - run: flutter test --no-pub test/plugins/github
+      - run: flutter test --no-pub test/plugins/github test/update/mirror_config_test.dart
         working-directory: app

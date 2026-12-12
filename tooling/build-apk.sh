@@ -23,6 +23,7 @@
 #                                    (package ...dsh_app.test, named DSH Go 测试, own data)
 #   --run                            preview track that installs next to DSH Go and updates
 #                                    only from its own feed (package ...dsh_app.run, named DSH Run)
+#   --kiko-internal                  isolated Kiko compile-only build (no update feed)
 #   --no-star                        release without the star prompt
 #   --dry-run                        print what would run
 #
@@ -45,7 +46,7 @@ OUT="$APP/build/app/outputs/flutter-apk"
 usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 die() { echo "build-apk: $*" >&2; exit 1; }
 
-flavor=arm64 mode=release target='' code='' name='' dry=0 keep_daemon=0 want_beta=0 side=0 run=0 companion=1 no_companion=0 star=1
+flavor=arm64 mode=release target='' code='' name='' dry=0 keep_daemon=0 want_beta=0 side=0 run=0 kiko=0 companion=1 no_companion=0 star=1
 extra=()
 while (($#)); do
   case "$1" in
@@ -62,6 +63,7 @@ while (($#)); do
     --beta) want_beta=1; shift ;;
     --side) side=1; shift ;;
     --run) run=1; shift ;;
+    --kiko-internal) kiko=1; shift ;;
     --no-star) star=0; shift ;;
     --no-companion) companion=0 no_companion=1; shift ;;
     --dry-run) dry=1; shift ;;
@@ -76,6 +78,12 @@ case "$flavor" in
   all) flavors=(arm64 x64) ;;
   *) die "flavor is arm64, x64 or all: $flavor" ;;
 esac
+if ((kiko)); then
+  ((side == 0 && run == 0 && want_beta == 0)) || die "--kiko-internal cannot be combined with --side, --run or --beta"
+  [[ $mode == release ]] || die "--kiko-internal is for release builds"
+  ((${#extra[@]} == 0)) || die "--kiko-internal does not accept extra Flutter flags"
+  companion=0 no_companion=1 star=0
+fi
 for arg in "${extra[@]}"; do
   case "$arg" in
     # The selected mode also controls the runtime preflight below.
@@ -143,6 +151,7 @@ for f in "${flavors[@]}"; do
     --build-name "$name" --build-number "$code" "--dart-define=DSH_APP_VERSION=$name+$code")
   [[ -n $target ]] && cmd+=(-t "$target")
   ((run)) && cmd+=("--dart-define=DSH_UPDATE_CHANNEL=run")
+  ((kiko)) && cmd+=("--dart-define=KIKO_INTERNAL_BUILD=true")
   ((beta)) && cmd+=("--dart-define-from-file=$beta_json")
   ((star_on)) && cmd+=("--dart-define-from-file=../tooling/star-prompt-on.json")
   cmd+=("${extra[@]}")
@@ -151,7 +160,11 @@ done
 
 # Side/run builds: own package (app/android/app/build.gradle.kts).
 # --side stays on the released update feed (local testing); --run is pinned to its own feed.
-if ((run)); then
+unset KIKO_INTERNAL_BUILD
+if ((kiko)); then
+  export KIKO_INTERNAL_BUILD=1
+  unset DSH_RUN_BUILD DSH_SIDE_BUILD
+elif ((run)); then
   [[ $mode == release ]] || die "--run is for release builds"
   export DSH_RUN_BUILD=1
   unset DSH_SIDE_BUILD
@@ -162,7 +175,7 @@ elif ((side)); then
 else
   unset DSH_SIDE_BUILD DSH_RUN_BUILD
 fi
-echo "dsh-go $name ($code, $when) · $mode · ${flavors[*]}$( ((beta)) && echo ' · beta channel')$( ((side)) && echo ' · side (dsh_app.test)')$( ((run)) && echo ' · run (dsh_app.run)')$( ((star_on)) && echo ' · star prompt')"
+echo "dsh-go $name ($code, $when) · $mode · ${flavors[*]}$( ((beta)) && echo ' · beta channel')$( ((kiko)) && echo ' · Kiko internal (io.github.xbu080675.kiko.internal)')$( ((side)) && echo ' · side (dsh_app.test)')$( ((run)) && echo ' · run (dsh_app.run)')$( ((star_on)) && echo ' · star prompt')"
 if ((dry)); then
   for c in "${commands[@]}"; do echo "(cd app && ${c% })"; done
   ((keep_daemon)) || echo "(cd app/android && ./gradlew --stop)"
@@ -230,6 +243,9 @@ if [[ -z $aapt2 ]]; then
   [[ -n $sdk ]] || sdk=$(sed -n 's/^sdk\.dir=//p' "$APP/android/local.properties" 2>/dev/null || true)
   aapt2=$(ls -1d "$sdk"/build-tools/*/aapt2{,.exe} 2>/dev/null | sort -V | tail -n 1 || true)
 fi
+if ((kiko)); then
+  [[ -n $aapt2 ]] || die "Kiko internal build requires aapt2 for applicationId verification"
+fi
 [[ -n $aapt2 ]] || echo "build-apk: aapt2 not found; the APKs' versionCode won't be read back" >&2
 
 built=()
@@ -246,6 +262,9 @@ for i in "${!flavors[@]}"; do
   fi
   if [[ -n $aapt2 ]]; then
     badge=$("$aapt2" dump badging "$apk" 2>/dev/null | sed -n '/^package:/p' || true)
+    if ((kiko)); then
+      [[ $badge == *"name='io.github.xbu080675.kiko.internal'"* ]] || die "$f: unexpected Kiko internal applicationId: $badge"
+    fi
     [[ $badge == *"versionCode='$code'"* && $badge == *"versionName='$name'"* ]] ||
       die "$f: APK says ${badge:-nothing}; expected versionName '$name' versionCode '$code'"
   fi

@@ -60,3 +60,7 @@ CI 补充（66951c7）：48963881806 全量 analyze 通过，完整 ARM64 guest 
 本批保持 runtime 与缓存 key 不变：海外 CI 临时改官方 Gradle distribution、DSH_MAVEN_MIRRORS=0、缓存 Gradle wrapper/依赖、编译步骤 40 分钟上限；国内本地默认镜像不动。源码浏览用 GitHub 默认分支当前 commit SHA 固定目录与文件，明确不同于安装包版本，原生只读目录搜索/UTF-8/复制（256 KiB），不执行、不自动读取本机源码、不宣称版本对应。公开 API 直连优先，网络异常/5xx 时仅使用用户主动保存的 HTTPS API base（/repos/... 路径拼接），不带凭据，不跟随重定向；Issue/源码共用。无内置反代运营方，离线持久缓存、ETag、真正安装包源码、语法高亮/行级复制、Release/PR、APK 与 npm 加速接入仍待后续。品牌/包名及桌宠合规迁移独立推进，不改变当前内测身份。用户端基础可用性不以 VPN 为前提。测试/编译待复验。
 
 本批提交后回读发现源码 SHA 正则在字符串替换时被错误展开，已在 2964d15 修正；此前触发的 d8bdb51 工作流不代表当前代码。补充 Android 原生目录变更触发基线，Flutter 同分支取消旧任务；以最新提交 CI 为准。暂不将已安装包与上游快照混同，不承诺未测试功能。
+
+## 9. 独立内测身份（第一阶段）
+
+新增 tooling/build-apk.sh --kiko-internal：临时 applicationId io.github.xbu080675.kiko.internal、启动器名称 Kiko 内测、静态快捷方式目标包随 applicationId 生成；Kotlin namespace 保留。独立 scheme kiko-internal 仅隔离上游系统 intent 注册，Dart 路由/分享/ADB/Shizuku/远程与通知尚待专项验收。该模式禁止 --side/--run/--beta 和额外 Flutter 参数，强制关闭 companion/star，要求 aapt2 回读 APK 包名。KIKO_INTERNAL_BUILD 编译 define 关闭上游更新元数据源（含 GitHub、镜像、beta）；暂不配置独立服务或自动下载。Flutter CI 增加 update 源隔离单测，Android baseline 切换为此内测模式，仍只上传编译报告。尚未改永久产品名/包名、资源、独立签名或发布渠道；内部构建不等于可分发 APK。原 --side/--run 行为保持。以新 CI 和后续真机证据为准。

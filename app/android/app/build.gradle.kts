@@ -25,7 +25,10 @@ val hasWholeReleaseKey = listOf("storeFile", "keyAlias").all { !keyProps.getProp
 // Both install next to the released app with the same signing key.
 val sideBuild = providers.environmentVariable("DSH_SIDE_BUILD").orNull == "1"
 val runBuild = providers.environmentVariable("DSH_RUN_BUILD").orNull == "1"
-check(!(sideBuild && runBuild)) { "DSH_SIDE_BUILD and DSH_RUN_BUILD cannot both be 1" }
+val kikoInternal = providers.environmentVariable("KIKO_INTERNAL_BUILD").orNull == "1"
+check(listOf(sideBuild, runBuild, kikoInternal).count { it } <= 1) { "Side, run and Kiko internal builds are mutually exclusive" }
+val baseApplicationId = "io.github.ccch1mneyyy.dsh_app"
+val kikoApplicationId = "io.github.xbu080675.kiko.internal"
 val variantSuffix = when {
     runBuild -> ".run"
     sideBuild -> ".test"
@@ -36,7 +39,7 @@ val variantSuffix = when {
 // warm amber adaptive-icon background (registered further down).
 abstract class VariantResources : DefaultTask() {
     @get:InputFile abstract val sourceShortcuts: RegularFileProperty
-    @get:Input abstract val suffix: Property<String>
+    @get:Input abstract val targetPackage: Property<String>
     @get:Input abstract val generateRunIconBackground: Property<Boolean>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
@@ -49,7 +52,7 @@ abstract class VariantResources : DefaultTask() {
         val xmlDir = root.resolve("xml")
         xmlDir.mkdirs()
         xmlDir.resolve("shortcuts.xml").writeText(
-            text.replace(main, "android:targetPackage=\"io.github.ccch1mneyyy.dsh_app${suffix.get()}\""))
+            text.replace(main, "android:targetPackage=\"${targetPackage.get()}\""))
         if (generateRunIconBackground.get()) {
             val drawableDir = root.resolve("drawable")
             drawableDir.mkdirs()
@@ -117,9 +120,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.ccch1mneyyy.dsh_app"
+        applicationId = if (kikoInternal) kikoApplicationId else baseApplicationId
         if (variantSuffix.isNotEmpty()) applicationIdSuffix = variantSuffix
+        manifestPlaceholders["deepLinkScheme"] = if (kikoInternal) "kiko-internal" else "dshgo"
         manifestPlaceholders["appLabel"] = when {
+            kikoInternal -> "Kiko 内测"
             runBuild -> "DSH Run"
             sideBuild -> "DSH Go 测试"
             else -> "DSH Go"
@@ -267,12 +272,16 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.8.0")
 }
 
-if (variantSuffix.isNotEmpty()) {
+if (kikoInternal || variantSuffix.isNotEmpty()) {
     val variantResources = tasks.register<VariantResources>("variantResources") {
         sourceShortcuts.set(file("src/main/res/xml/shortcuts.xml"))
-        suffix.set(variantSuffix)
+        targetPackage.set(if (kikoInternal) kikoApplicationId else baseApplicationId + variantSuffix)
         generateRunIconBackground.set(runBuild)
-        outputDir.set(layout.buildDirectory.dir(if (runBuild) "generated/run-res" else "generated/side-res"))
+        outputDir.set(layout.buildDirectory.dir(when {
+            kikoInternal -> "generated/kiko-internal-res"
+            runBuild -> "generated/run-res"
+            else -> "generated/side-res"
+        }))
     }
     // Generated resources sit above main's for every side/run variant.
     androidComponents.onVariants(androidComponents.selector().all()) { variant ->

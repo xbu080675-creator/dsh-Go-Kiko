@@ -134,9 +134,9 @@ jobs:
         with:
           path: runtime/.cache
           key: ${{ steps.downloads.outputs.cache-primary-key }}
-      - name: Compile upstream side-by-side baseline without proprietary companion or beta token
+      - name: Compile isolated Kiko internal baseline without proprietary companion or beta token
         timeout-minutes: 40
-        run: bash tooling/build-apk.sh -f arm64 --side --no-companion --no-star --keep-daemon
+        run: bash tooling/build-apk.sh -f arm64 --kiko-internal --no-companion --no-star --keep-daemon
       - name: Save Gradle dependencies after successful compile
         if: steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

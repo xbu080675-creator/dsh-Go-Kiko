@@ -159,7 +159,10 @@ const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN', defa
 bool get isRunUpdateChannel => _channelDefine.trim().toLowerCase() == runUpdateChannel;
 
 /// The configuration the app ships with (see the library comment for overrides).
+const _kikoInternalBuild = bool.fromEnvironment('KIKO_INTERNAL_BUILD');
+
 UpdateSources defaultUpdateSources() => buildUpdateSources(
+  kikoInternal: _kikoInternalBuild,
   mirror: _mirrorDefine,
   feed: _feedDefine == _unset ? null : _feedDefine,
   accelerators: _mirrorsDefine == _unset ? null : _mirrorsDefine,
@@ -175,6 +178,7 @@ UpdateSources defaultUpdateSources() => buildUpdateSources(
 /// strictly to `<mirror>/run/update.json` (no GitHub, no mirrors, no beta
 /// token); [channelToken] turns on the beta channel at [channelOrigin] ('' = off).
 UpdateSources buildUpdateSources({
+  bool kikoInternal = false,
   String mirror = updateDownloadOrigin,
   String? feed,
   String? accelerators,
@@ -182,6 +186,11 @@ UpdateSources buildUpdateSources({
   String channelToken = '',
   String channelOrigin = updateMirrorOrigin,
 }) {
+  // The fork's compile-only build has no approved release channel yet.
+  // Even explicit upstream feed/mirror/token defines must not enable it.
+  if (kikoInternal) {
+    return const UpdateSources(useGithubApi: false, mirrors: []);
+  }
   final origin = mirror.trim().replaceFirst(RegExp(r'/+$'), '');
   if (updateChannel.trim().toLowerCase() == runUpdateChannel) {
     final runFeedUrl = feed ?? (origin.isEmpty ? '' : '$origin$runUpdateFeedPath');

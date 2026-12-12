@@ -23,6 +23,27 @@ const _mirrorFeed = '$_mirror/update.json';
 const _mirrorApk = '$_mirror/download/0.9.0/$_apk';
 
 void main() {
+  test('Kiko internal build never queries upstream update endpoints', () async {
+    final sources = buildUpdateSources(
+      kikoInternal: true,
+      mirror: 'https://dl.chimneys.ai',
+      feed: 'https://example.com/update.json',
+      accelerators: 'https://example.com/',
+      updateChannel: 'run',
+      channelToken: 'not-a-real-token',
+    );
+    expect(sources.channel, isNull);
+    expect(sources.feed, isNull);
+    expect(sources.useGithubApi, isFalse);
+    expect(sources.mirrors, isEmpty);
+    expect(sources.metadataEndpoints(), isEmpty);
+    final http = FakeHttp({});
+    final result = await UpdateChecker(http: http, sources: sources).check();
+    expect(result, isA<CheckFailed>());
+    expect(http.urls, isEmpty);
+  });
+
+
   group('defaults', () {
     final sources = buildUpdateSources();
 
