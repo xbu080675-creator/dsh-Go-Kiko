@@ -28,6 +28,8 @@ jobs:
       DSH_BETA_TOKEN_FILE: ''
       RUNTIME_LAYERS: '0'
       COMPRESS: xz
+      # Hosted runner is overseas; leave developer machine mirror defaults intact.
+      DSH_MAVEN_MIRRORS: '0'
       GRADLE_OPTS: -Xmx2560m -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -79,6 +81,22 @@ jobs:
           flutter config --no-analytics --android-sdk "$ANDROID_HOME"
           flutter --version
           java -version
+      - name: Use official Gradle distribution on hosted runner
+        run: |
+          set -euo pipefail
+          file=app/android/gradle/wrapper/gradle-wrapper.properties
+          grep -q 'mirrors.cloud.tencent.com/gradle/' "$file"
+          sed -i 's#mirrors.cloud.tencent.com/gradle/#services.gradle.org/distributions/#' "$file"
+          grep '^distributionUrl=' "$file"
+      - name: Restore Gradle dependency cache
+        id: gradle
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Resolve locked Dart dependencies and analyze
         working-directory: app
         run: |
@@ -116,7 +134,16 @@ jobs:
           path: runtime/.cache
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       - name: Compile upstream side-by-side baseline without proprietary companion or beta token
+        timeout-minutes: 40
         run: bash tooling/build-apk.sh -f arm64 --side --no-companion --no-star --keep-daemon
+      - name: Save Gradle dependencies after successful compile
+        if: steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
       - name: Record compile evidence without publishing an APK
         shell: bash
         run: |

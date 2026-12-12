@@ -1,5 +1,7 @@
 // Read-only GitHub public issue access. No engine, credentials or user logs.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 
 class PluginGitHubRepo {
@@ -81,14 +83,42 @@ class PluginGitHubException implements Exception {
 }
 
 class PluginGitHubApi {
-  PluginGitHubApi(this.repo, {http.Client? client}) : _client = client ?? http.Client();
+  PluginGitHubApi(this.repo, {http.Client? client, this.mirrorResolver}) : _client = client ?? http.Client();
+  final Future<Uri?> Function()? mirrorResolver;
   final PluginGitHubRepo repo;
   final http.Client _client;
   static const _limit = 4 * 1024 * 1024;
   static const _timeout = Duration(seconds: 15);
   void close() => _client.close();
 
-  Future<List<Map<String, dynamic>>> _get(Uri uri) async {
+  Future<Object?> _getJson(Uri uri) async {
+    try {
+      return await _request(uri);
+    } on PluginGitHubException catch (error) {
+      if (error.status == null || error.status! < 500 || error.status! > 599) rethrow;
+    } on TimeoutException {
+      // Only transport errors or upstream 5xx qualify for the explicit fallback.
+    } on SocketException {
+      // See above.
+    } on http.ClientException {
+      // See above.
+    }
+    final mirror = await mirrorResolver?.call();
+    if (mirror == null) throw const PluginGitHubException('network');
+    return _request(mirrorUri(mirror, uri));
+  }
+
+  static Uri mirrorUri(Uri base, Uri original) {
+    if (base.scheme != 'https' || base.host.isEmpty || base.userInfo.isNotEmpty ||
+        base.hasQuery || base.hasFragment || original.scheme != 'https' || original.host != 'api.github.com' ||
+        !original.path.startsWith('/repos/')) {
+      throw const PluginGitHubException('mirror');
+    }
+    return base.replace(pathSegments: [...base.pathSegments.where((p) => p.isNotEmpty), ...original.pathSegments],
+      query: original.hasQuery ? original.query : null);
+  }
+
+  Future<Object?> _request(Uri uri) async {
     final request = http.Request('GET', uri)
       ..followRedirects = false
       ..headers.addAll({'Accept': 'application/vnd.github+json',
@@ -107,7 +137,11 @@ class PluginGitHubApi {
       if (bytes.length + chunk.length > _limit) throw const PluginGitHubException('size');
       bytes.addAll(chunk);
     }
-    final data = jsonDecode(utf8.decode(bytes));
+    return jsonDecode(utf8.decode(bytes));
+  }
+
+  Future<List<Map<String, dynamic>>> _get(Uri uri) async {
+    final data = await _getJson(uri);
     if (data is! List) throw const PluginGitHubException('format');
     return data.whereType<Map<String, dynamic>>().toList();
   }
@@ -120,9 +154,76 @@ class PluginGitHubApi {
     return rows.where((r) => !r.containsKey('pull_request')).map(PluginGitHubIssue.fromJson).toList();
   }
 
+  /// Resolve the default branch once, then browse an immutable repository snapshot.
+  Future<String> sourceRevision() async {
+    final rows = await _get(repo.api('commits', {'per_page': '1'}));
+    final sha = rows.firstOrNull?['sha'];
+    if (sha is! String || !_validRevision(sha)) throw const PluginGitHubException('format');
+    return sha;
+  }
+
+  static bool _validRevision(String sha) => RegExp(r'^[0-9a-f]{40}
+    if (number <= 0 || page <= 0) throw ArgumentError('issue/page');
+    final rows = await _get(repo.api('issues/$number/comments', {'per_page':'30','page':'$page'}));
+    return rows.map(PluginGitHubPost.fromJson).toList();
+  }
+}
+).hasMatch(sha);
+  Uri _contents(String revision, String path) {
+    if (!_validRevision(revision)) throw ArgumentError('revision');
+    final parts = path.isEmpty ? <String>[] : path.split('/');
+    if (parts.any((p) => p.isEmpty || p == '.' || p == '..' || p.contains('\\\\'))) {
+      throw ArgumentError('path');
+    }
+    return Uri.https('api.github.com', '/repos/${repo.fullName}/contents', {'ref': revision})
+      .replace(pathSegments: ['repos', repo.owner, repo.name, 'contents', ...parts]);
+  }
+
+  Future<List<PluginGitHubSourceEntry>> sourceDirectory(String revision, String path) async {
+    final rows = await _get(_contents(revision, path));
+    final result = rows.map(PluginGitHubSourceEntry.fromJson).where((entry) {
+      final prefix = path.isEmpty ? '' : '$path/';
+      return entry.path == '$prefix${entry.name}' && entry.name.isNotEmpty &&
+          !entry.name.contains('/') && entry.name != '.' && entry.name != '..';
+    }).toList();
+    result.sort((a, b) {
+      if (a.directory != b.directory) return a.directory ? -1 : 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return result;
+  }
+
+  Future<String> sourceText(String revision, PluginGitHubSourceEntry entry) async {
+    if (entry.type != 'file' || entry.size < 0 || entry.size > 256 * 1024) {
+      throw const PluginGitHubException('size');
+    }
+    final data = await _getJson(_contents(revision, entry.path));
+    if (data is! Map || data['type'] != 'file' || data['encoding'] != 'base64' ||
+        data['sha'] != entry.sha || data['content'] is! String) {
+      throw const PluginGitHubException('format');
+    }
+    final bytes = base64Decode((data['content'] as String).replaceAll(RegExp(r'\s'), ''));
+    if (bytes.length > 256 * 1024 || bytes.length != entry.size || bytes.contains(0)) {
+      throw const PluginGitHubException('size');
+    }
+    return utf8.decode(bytes);
+  }
+
   Future<List<PluginGitHubPost>> comments(int number, {int page = 1}) async {
     if (number <= 0 || page <= 0) throw ArgumentError('issue/page');
     final rows = await _get(repo.api('issues/$number/comments', {'per_page':'30','page':'$page'}));
     return rows.map(PluginGitHubPost.fromJson).toList();
   }
+}
+
+class PluginGitHubSourceEntry {
+  const PluginGitHubSourceEntry({required this.name, required this.path, required this.type,
+    required this.sha, required this.size});
+  final String name, path, type, sha;
+  final int size;
+  bool get directory => type == 'dir';
+  factory PluginGitHubSourceEntry.fromJson(Map<String, dynamic> json) => PluginGitHubSourceEntry(
+    name: json['name'] as String? ?? '', path: json['path'] as String? ?? '',
+    type: json['type'] as String? ?? '', sha: json['sha'] as String? ?? '', size: json['size'] as int? ?? -1,
+  );
 }

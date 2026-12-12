@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../shell/page_frame.dart';
 import '../../common/list_page_row.dart';
 import '../../../plugins/github/plugin_github_api.dart';
+import '../../../plugins/github/plugin_github_network.dart';
+import 'github_network_settings.dart';
 
 String _tr(BuildContext context, String zh, String en) =>
     Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
@@ -46,7 +48,7 @@ class PluginIssuesPage extends StatefulWidget {
 }
 
 class _PluginIssuesPageState extends State<PluginIssuesPage> {
-  late final _api = PluginGitHubApi(widget.repo);
+  late final _api = PluginGitHubApi(widget.repo, mirrorResolver: PluginGitHubNetwork.load);
   List<PluginGitHubIssue> _items = [];
   Object? _failure;
   bool _loading = false, _more = true;
@@ -98,6 +100,8 @@ class _PluginIssuesPageState extends State<PluginIssuesPage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           sliver: SliverList.list(children: [
             Text(_tr(context, '公开仓库，只读。不上传聊天、日志或密钥；版本相关性需自行核对。', 'Public repository, read-only. No chats, logs or keys uploaded; verify version applicability.')),
+            TextButton(onPressed: () => unawaited(showGitHubNetworkSettings(context)),
+              child: Text(_tr(context, '访问线路设置', 'Access settings'))),
             const SizedBox(height: 12),
             TextField(onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(prefixIcon: const Icon(Icons.search),
@@ -146,7 +150,7 @@ class _IssueThread extends StatefulWidget {
 }
 
 class _IssueThreadState extends State<_IssueThread> {
-  late final _api = PluginGitHubApi(widget.repo);
+  late final _api = PluginGitHubApi(widget.repo, mirrorResolver: PluginGitHubNetwork.load);
   List<PluginGitHubPost> _posts = [];
   Object? _failure;
   bool _loading = false, _more = true;

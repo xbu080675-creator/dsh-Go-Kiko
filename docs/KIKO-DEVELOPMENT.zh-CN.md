@@ -52,3 +52,9 @@ CI 48957311124 已通过 SDK 初始化，失败于 Termux 下架 PRoot .104（HT
 CI 补充：48960873838 已成功构建并校验 ARM64 guest（rootfs 148.4 MiB 压缩、745.5 MiB 解包），完整运行时和下载输入缓存保存成功；Android 与 Flutter 检查 48960874014 都仅因新 GitHub 页面三处 curly_braces_in_flow_control_structures lint 失败，尚未执行 APK 编译与单测。本次修复三处大括号，保留 lint 门禁，把 Dart analyze 提前到 guest 恢复/构建之前。运行时源码、固定版本和缓存键不变，后续实际命中与测试结果以 CI 为准。
 
 CI 补充（66951c7）：48963881806 全量 analyze 通过，完整 ARM64 guest 缓存命中且校验通过，跳过运行时重建；APK 停在 tawcroot 固定 NDK 28.2.13676358 与 hosted runner 默认 NDK 不一致。48963881775 定向 analyze 通过，单测在全局字体加载器因 NotoSansCJK-Light.ttc 缺失而未执行。修复：SDK 并装 Flutter 与 tawcroot 固定 NDK，显式 ANDROID_NDK_HOME 指向后者并验证版本；Flutter CI 安装 CJK 正常及扩展字体、设置 DSH_TEST_FONT_DIR 并检查三字重。未修改运行时、未放宽测试、未移除原生组件。待新 CI 验证。
+
+## 8. 首次编译基线与第二批功能
+
+82490142db3042662539d530b9ed23de317d3428 是首次成功 ARM64 APK 基线（48964745704，235.4 MB，Gradle 990.6s，总 20m54s，guest 命中、tawcroot/JNI 校验通过）；48964745697 GitHub API 三项单测全部通过。仅报告 artifact 16613900201，不分发含受限素材 APK，未真机。
+
+本批保持 runtime 与缓存 key 不变：海外 CI 临时改官方 Gradle distribution、DSH_MAVEN_MIRRORS=0、缓存 Gradle wrapper/依赖、编译步骤 40 分钟上限；国内本地默认镜像不动。源码浏览用 GitHub 默认分支当前 commit SHA 固定目录与文件，明确不同于安装包版本，原生只读目录搜索/UTF-8/复制（256 KiB），不执行、不自动读取本机源码、不宣称版本对应。公开 API 直连优先，网络异常/5xx 时仅使用用户主动保存的 HTTPS API base（/repos/... 路径拼接），不带凭据，不跟随重定向；Issue/源码共用。无内置反代运营方，离线持久缓存、ETag、真正安装包源码、语法高亮/行级复制、Release/PR、APK 与 npm 加速接入仍待后续。品牌/包名及桌宠合规迁移独立推进，不改变当前内测身份。用户端基础可用性不以 VPN 为前提。测试/编译待复验。

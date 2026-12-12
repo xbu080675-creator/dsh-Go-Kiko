@@ -30,6 +30,7 @@ import 'market_widgets.dart';
 import 'plugin_reload_action.dart';
 import '../../plugins/github/plugin_github_api.dart';
 import 'github/plugin_issues_page.dart';
+import 'github/plugin_source_page.dart';
 import 'native/native_plugin_section.dart';
 import 'plugin_actions.dart';
 import 'plugin_load_status.dart';
@@ -241,6 +242,9 @@ class MarketPluginSheet extends ConsumerWidget {
                   if (issueRepo != null)
                     ListPageRow(title: 'GitHub Issues', meta: issueRepo.fullName, chevron: true,
                       onTap: () => openPluginIssues(context, issueRepo, version: installed?.version ?? latest.version)),
+                  if (issueRepo != null)
+                    ListPageRow(title: Localizations.localeOf(context).languageCode == 'zh' ? '仓库源码' : 'Repository source',
+                      chevron: true, onTap: () => openPluginSource(context, issueRepo, version: installed?.version ?? latest.version)),
                   // The pinned version's own page: what the checks looked at.
                   if (listing != null && latest.source is MarketNpmSource)
                     ListPageRow(
@@ -575,6 +579,9 @@ class BundleSheet extends ConsumerWidget {
                   if (issueRepo != null)
                     ListPageRow(title: 'GitHub Issues', meta: issueRepo.fullName, chevron: true,
                       onTap: () => openPluginIssues(context, issueRepo, version: bundle.version)),
+                  if (issueRepo != null)
+                    ListPageRow(title: Localizations.localeOf(context).languageCode == 'zh' ? '仓库源码' : 'Repository source',
+                      chevron: true, onTap: () => openPluginSource(context, issueRepo, version: bundle.version)),
                   if (bundle.rows.isNotEmpty)
                     ListPageRow(
                       title: l10n.hubPluginComponents,

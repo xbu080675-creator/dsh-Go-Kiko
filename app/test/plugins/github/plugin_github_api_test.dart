@@ -30,6 +30,43 @@ void main() {
     expect(list.single.matches('import FAILED'), isTrue);
     expect(list.single.matches('#1'), isTrue);
   });
+  test('public API mirror only receives fixed repository path and query', () async {
+    final requested = <Uri>[];
+    final api = PluginGitHubApi(const PluginGitHubRepo('Owner','Repo'),
+      mirrorResolver: () async => Uri.parse('https://mirror.example/api'),
+      client: MockClient((request) async {
+        requested.add(request.url);
+        expect(request.headers.keys.map((x) => x.toLowerCase()), isNot(contains('authorization')));
+        return request.url.host == 'api.github.com' ? http.Response('{}', 503) : http.Response('[]', 200);
+      }));
+    addTearDown(api.close);
+    expect(await api.issues(), isEmpty);
+    expect(requested.last.path, '/api/repos/Owner/Repo/issues');
+    expect(requested.last.queryParameters['state'], 'all');
+  });
+
+  test('source browser pins commit and reads only bounded UTF8 file content', () async {
+    final revision = 'a' * 40;
+    final api = PluginGitHubApi(const PluginGitHubRepo('Owner','Repo'), client: MockClient((request) async {
+      if (request.url.path.endsWith('/commits')) return http.Response(jsonEncode([{'sha':revision}]), 200);
+      expect(request.url.queryParameters['ref'], revision);
+      if (request.url.path.endsWith('/contents')) {
+        return http.Response(jsonEncode([
+          {'name':'client.js','path':'client.js','type':'file','size':3,'sha':'blob'},
+          {'name':'escape','path':'../escape','type':'file','size':3,'sha':'blob'},
+        ]), 200);
+      }
+      expect(request.url.path, '/repos/Owner/Repo/contents/client.js');
+      return http.Response(jsonEncode({'type':'file','sha':'blob','encoding':'base64','content':'YWJj'}), 200);
+    }));
+    addTearDown(api.close);
+    expect(await api.sourceRevision(), revision);
+    final files = await api.sourceDirectory(revision, '');
+    expect(files, hasLength(1));
+    expect(await api.sourceText(revision, files.single), 'abc');
+    await expectLater(api.sourceDirectory(revision, '../escape'), throwsArgumentError);
+  });
+
   test('comments identify repository association; rate limit is explicit', () async {
     final api = PluginGitHubApi(const PluginGitHubRepo('Owner','Repo'), client: MockClient((request) async {
       if (request.url.path.endsWith('/comments')) {
