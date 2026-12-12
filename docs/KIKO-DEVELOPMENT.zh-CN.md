@@ -48,3 +48,5 @@ D=设计、C=代码、T=测试、V=真机、R=可发行。继承不等于 V/R。
 插件中心阶段 1：市场和已安装详情（能从市场/来源解析出 GitHub 仓库时）增加原生 GitHub Issues 页；公开 HTTPS 只读、显式点击才请求、按开放/关闭筛选、已加载内容本地搜索、作者关联、评论分页、原始链接、限流/网络错误。当前不上传本机日志、不登录、不执行远端文本、不把关闭状态当修复证明。源码浏览、文件级搜索、安装版本与 Git 源码对应、Release/PR/提交、错误匹配与带来源 AI 摘要为下一批。后续本地修改只在隔离副本，明确 diff/批准/验证/回滚；第三方 Web 插件故障隔离、禁用/安全模式恢复（上游已有引擎安全模式，Web 专项仍待验证）。案例 LingMowen/dshgo-context-panel#1，注册 ID 大小写及座位不兼容，不将个案硬编码为修复。
 
 CI 48957311124 已通过 SDK 初始化，失败于 Termux 下架 PRoot .104（HTTP 404）。同步上游 9b8313aebc4b383b0465953786260e20e392c933 的 .105 两 ABI、源码 zip 三个 SHA256 与配套说明/测试；Harness/Node 保持原 pin。普通 Flutter 改动由独立 feature workflow 检查，不重新构建 guest；Android 基线改为运行时/相关构建脚本变更触发或手动执行，保留完整 guest 缓存。首轮 Android 仍未通过，新的 Dart 实现尚未真机测试，不发行 APK。
+
+CI 补充：48960873838 已成功构建并校验 ARM64 guest（rootfs 148.4 MiB 压缩、745.5 MiB 解包），完整运行时和下载输入缓存保存成功；Android 与 Flutter 检查 48960874014 都仅因新 GitHub 页面三处 curly_braces_in_flow_control_structures lint 失败，尚未执行 APK 编译与单测。本次修复三处大括号，保留 lint 门禁，把 Dart analyze 提前到 guest 恢复/构建之前。运行时源码、固定版本和缓存键不变，后续实际命中与测试结果以 CI 为准。

@@ -67,6 +67,11 @@ jobs:
           flutter config --no-analytics --android-sdk "$ANDROID_HOME"
           flutter --version
           java -version
+      - name: Resolve locked Dart dependencies and analyze
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
       - name: Restore exact complete ARM64 bundle
         id: guest
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -98,11 +103,6 @@ jobs:
         with:
           path: runtime/.cache
           key: ${{ steps.downloads.outputs.cache-primary-key }}
-      - name: Resolve locked Dart dependencies and analyze
-        working-directory: app
-        run: |
-          flutter pub get --enforce-lockfile
-          flutter analyze --no-pub
       - name: Compile upstream side-by-side baseline without proprietary companion or beta token
         run: bash tooling/build-apk.sh -f arm64 --side --no-companion --no-star --keep-daemon
       - name: Record compile evidence without publishing an APK

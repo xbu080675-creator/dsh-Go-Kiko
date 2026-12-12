@@ -30,9 +30,11 @@ Future<void> _external(BuildContext context, Uri uri) async {
   } catch (_) {
     // Keep the native page usable if no browser can open the link.
   }
-  if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-    SnackBar(content: Text(_tr(context, '无法打开浏览器', 'Could not open browser'))),
-  );
+  if (context.mounted) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(_tr(context, '无法打开浏览器', 'Could not open browser'))),
+    );
+  }
 }
 
 class PluginIssuesPage extends StatefulWidget {

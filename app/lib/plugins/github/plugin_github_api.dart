@@ -15,13 +15,17 @@ class PluginGitHubRepo {
     if (raw == null) return null;
     final uri = Uri.tryParse(raw.trim().replaceFirst(RegExp(r'^git\+'), ''));
     if (uri == null || uri.scheme != 'https' || uri.host != 'github.com' ||
-        uri.userInfo.isNotEmpty || uri.hasPort) return null;
+        uri.userInfo.isNotEmpty || uri.hasPort) {
+      return null;
+    }
     final parts = uri.pathSegments.where((p) => p.isNotEmpty).toList();
     if (parts.length < 2) return null;
     final owner = parts[0], name = parts[1].replaceFirst(RegExp(r'\.git$'), '');
     final valid = RegExp(r'^[A-Za-z0-9_.-]{1,100}$');
     if (!valid.hasMatch(owner) || !valid.hasMatch(name) ||
-        owner == '.' || owner == '..' || name == '.' || name == '..') return null;
+        owner == '.' || owner == '..' || name == '.' || name == '..') {
+      return null;
+    }
     if (const ['settings', 'topics', 'search', 'marketplace', 'orgs', 'users'].contains(owner.toLowerCase())) return null;
     return PluginGitHubRepo(owner, name);
   }
