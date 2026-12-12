@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/kiko-baseline.yml'
       - 'runtime/**'
+      - 'app/android/**'
       - 'tooling/build-apk.sh'
       - 'tooling/check_runtime_bundle.py'
 permissions:

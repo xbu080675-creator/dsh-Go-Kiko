@@ -11,6 +11,9 @@ on:
       - '.github/workflows/kiko-flutter.yml'
 permissions:
   contents: read
+concurrency:
+  group: kiko-flutter-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   flutter:
     if: github.repository == 'xbu080675-creator/dsh-Go-Kiko'
