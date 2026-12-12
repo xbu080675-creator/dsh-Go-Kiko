@@ -66,3 +66,7 @@ CI 补充（66951c7）：48963881806 全量 analyze 通过，完整 ARM64 guest 
 新增 tooling/build-apk.sh --kiko-internal：临时 applicationId io.github.xbu080675.kiko.internal、启动器名称 Kiko 内测、静态快捷方式目标包随 applicationId 生成；Kotlin namespace 保留。独立 scheme kiko-internal 仅隔离上游系统 intent 注册，Dart 路由/分享/ADB/Shizuku/远程与通知尚待专项验收。该模式禁止 --side/--run/--beta 和额外 Flutter 参数，强制关闭 companion/star，要求 aapt2 回读 APK 包名。KIKO_INTERNAL_BUILD 编译 define 关闭上游更新元数据源（含 GitHub、镜像、beta）；暂不配置独立服务或自动下载。Flutter CI 增加 update 源隔离单测，Android baseline 切换为此内测模式，仍只上传编译报告。尚未改永久产品名/包名、资源、独立签名或发布渠道；内部构建不等于可分发 APK。原 --side/--run 行为保持。以新 CI 和后续真机证据为准。
 
 CI 48969912214 在 Android SDK/Linux 工具准备阶段因 hosted runner 的 Microsoft APT 源 InRelease HTTP 403（exit 100）失败，尚未运行 APK 编译；48969912195 定向 analyze 已通过，单测当时运行中。两个工作流安装的工具/字体只使用 Ubuntu 24.04 官方 ubuntu.sources，显式排除无关的第三方 sourceparts，保留 APT 签名校验、重试和失败门禁；不更改 SDK/NDK 版本、runtime 或其缓存键。以新 CI 为准。
+
+## 10. 第一批独立资源（编译内测，不发行）
+
+Kiko 内测构建通过 prepare_internal_assets.py 在一次性工作树生成四套独立 K 字形 Android 启动器资源（含五密度、圆形、adaptive foreground、Android 13 monochrome）；保留原背景与主题框架。调用固定源转换器，校验 SHA1、尺寸、透明通道及 ZIP，解包社区大肥鱼到独立 ID community-whale-girl，附署名及来源；临时 pubspec 增加该目录。Dart 内测 define 默认选中且 picker 仅显示该内置宠物，其他构建默认行为不变。原桌宠资源仍在 APK 中以兼容未审计的入口；原 Flutter brand glyph、星标贴纸、鲸尾、社群资源、跨平台标识仍未清理。新内测资源为临时方案，不是正式品牌，不上传 APK、不创建 Release；不宣称真机、浮窗或完整授权验收通过。Linux runtime 缓存键不变。脚本明确修改一次性 checkout（不要在主工作树运行）；CI 每次可重现生成，非商业素材独立保留许可。待 CI 验证。

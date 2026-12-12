@@ -11,6 +11,9 @@ on:
       - 'runtime/**'
       - 'app/android/**'
       - 'tooling/build-apk.sh'
+      - 'tooling/kiko-art/**'
+      - 'app/lib/pets/**'
+      - 'app/pubspec.yaml'
       - 'tooling/check_runtime_bundle.py'
 permissions:
   contents: read
@@ -62,7 +65,7 @@ jobs:
           test -s /etc/apt/sources.list.d/ubuntu.sources
           apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${apt_options[@]}" update
-          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends zstd xz-utils file gpgv
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends zstd xz-utils file gpgv ffmpeg python3-pil
           ext=$(find "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main" -name 'FlutterExtension.*' -print -quit)
           test -n "$ext"
           ndk=$(grep -oE 'ndkVersion[^"]*"[0-9.]+"' "$ext" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
@@ -102,6 +105,8 @@ jobs:
             ~/.gradle/wrapper
           key: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
           restore-keys: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Prepare temporary Kiko launcher and community pet assets
+        run: /usr/bin/python3 tooling/kiko-art/prepare_internal_assets.py
       - name: Resolve locked Dart dependencies and analyze
         working-directory: app
         run: |
@@ -159,6 +164,8 @@ jobs:
           sha256sum "$apk" > baseline-report/APK-SHA256.txt
           wc -c < "$apk" > baseline-report/APK-BYTES.txt
           printf '%s\n' "$GITHUB_SHA" > baseline-report/COMMIT.txt
+          cp tooling/kiko-art/community-whale/ATTRIBUTION.md baseline-report/community-pet-attribution.md
+          cp app/assets/pets/community-whale-girl/pack.json baseline-report/community-pet-manifest.json
           cp runtime/out/arm64-v8a/assets/runtime/manifest.json baseline-report/runtime-manifest.json
           if [ -f runtime/out/arm64-v8a/build-report.json ]; then
             cp runtime/out/arm64-v8a/build-report.json baseline-report/runtime-build-report.json

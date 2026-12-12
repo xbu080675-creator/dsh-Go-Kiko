@@ -182,6 +182,12 @@ if ((dry)); then
   exit 0
 fi
 
+# Internal resources must be staged in a disposable checkout first.
+if ((kiko)); then
+  [[ -s "$APP/assets/pets/community-whale-girl/pack.json" ]] || die "run tooling/kiko-art/prepare_internal_assets.py in a disposable checkout first"
+  grep -Fq '    - assets/pets/community-whale-girl/' "$APP/pubspec.yaml" || die "Kiko community pet not listed in pubspec"
+fi
+
 # Check every selected flavor before starting any build or writing build config.
 # Debug/profile may intentionally exercise UI without a bundled runtime.
 if [[ $mode == release ]]; then

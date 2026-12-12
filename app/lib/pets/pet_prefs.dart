@@ -13,10 +13,13 @@ import 'pet_library.dart';
 import 'pet_state.dart';
 
 /// The pets that ship with the app, in picker order.
-const builtInPets = ['deepy-whale', 'whale-girl', 'pink-fish'];
+const _kikoInternalBuild = bool.fromEnvironment('KIKO_INTERNAL_BUILD');
+const builtInPets = _kikoInternalBuild
+    ? ['community-whale-girl']
+    : ['deepy-whale', 'whale-girl', 'pink-fish'];
 
 /// The default pet.
-const defaultPetId = 'deepy-whale';
+const defaultPetId = _kikoInternalBuild ? 'community-whale-girl' : 'deepy-whale';
 
 /// Explicit choice for the existing Android overlay. Pixel remains the default.
 enum PetOverlayRenderer {
