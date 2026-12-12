@@ -1,7 +1,7 @@
-# Independent fork baseline. Deliberately no release, signing secret or APK upload.
+# Independent fork baseline. No public APK or Release; opt-in encrypted owner test artifact only.
 # Upstream's original artwork may be used to build/test the repository; a
 # derivative APK must not be distributed before the separate asset review.
-name: Kiko Android baseline (internal compile only)
+name: Kiko Android baseline (private test delivery)
 on:
   workflow_dispatch:
   push:
@@ -178,3 +178,56 @@ jobs:
           name: kiko-baseline-report
           path: baseline-report/
           if-no-files-found: error
+      - name: Encrypt owner-only test APK when configured
+        id: test_delivery
+        if: github.ref == 'refs/heads/development/kiko'
+        shell: bash
+        env:
+          KIKO_TEST_APK_PASSWORD: ${{ secrets.KIKO_TEST_APK_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # A public fork's Actions artifacts must never contain a plain APK.
+          if [ -z "${KIKO_TEST_APK_PASSWORD:-}" ]; then
+            echo "No private test-delivery password configured; compiled APK is not uploaded."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#KIKO_TEST_APK_PASSWORD}" -lt 24 ]; then
+            echo "::error::KIKO_TEST_APK_PASSWORD must be at least 24 characters; use a random password."
+            exit 1
+          fi
+          archiver=$(command -v 7z || command -v 7zz || true)
+          if [ -z "$archiver" ]; then
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+            sudo apt-get "${apt_options[@]}" update
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends 7zip
+            archiver=$(command -v 7z || command -v 7zz)
+          fi
+          work=$(mktemp -d "$RUNNER_TEMP/kiko-test.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk "$work/kiko-arm64.apk"
+          (
+            cd "$work"
+            sha256sum kiko-arm64.apk > SHA256SUMS
+            printf '%s\n' "$GITHUB_SHA" > COMMIT.txt
+          )
+          out="$RUNNER_TEMP/kiko-private-test"
+          mkdir -p "$out"
+          archive="$out/kiko-arm64-test.7z"
+          # 7z uses AES-256; -mhe=on encrypts file names as well.
+          # The password is passed only through the masked secret environment.
+          (
+            cd "$work"
+            "$archiver" a -t7z -mx=0 -mhe=on "-p$KIKO_TEST_APK_PASSWORD" "$archive" kiko-arm64.apk SHA256SUMS COMMIT.txt
+          )
+          "$archiver" t "-p$KIKO_TEST_APK_PASSWORD" "$archive"
+          test -s "$archive"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Upload encrypted test package only (no public release)
+        if: steps.test_delivery.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kiko-arm64-private-test
+          path: ${{ runner.temp }}/kiko-private-test/kiko-arm64-test.7z
+          if-no-files-found: error
+          retention-days: 3

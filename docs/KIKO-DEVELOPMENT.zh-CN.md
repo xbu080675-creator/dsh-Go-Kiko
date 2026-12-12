@@ -81,3 +81,7 @@ Kiko 内测构建通过 prepare_internal_assets.py 在一次性工作树生成�
 应用名称和 BrandMark 在 Kiko 内测定义下使用独立 K 字形，原作者署名保留。仍有上游受限资源、默认服务及界面文字待审，不能把本地候选等同于可分发发行包。签名连续性、真机覆盖安装和首次正式 Release 均未验证。
 
 Kiko 社区入口使用独立内置 `assets/community/kiko.json`，暂不自动拉取社区远程公告；反馈指向 Fork Issues，缓存键独立。保留精选插件与本地提示词，社区页不展示上游论坛快捷入口；关于页和设置页的鲸屿入口暂隐藏，Star 数量不再通过上游 share host 代理查询。原作者署名不动。论坛其他入口、分享托管、工坊/市场服务、受限资源剔除仍需逐项审计；本轮不宣称发行门禁完成。
+
+### 首次真机内测交付
+
+公开 Fork 不上传明文 APK。仓库所有者可在 Settings → Secrets and variables → Actions 新建 Repository secret `KIKO_TEST_APK_PASSWORD`（至少 24 字符的随机密码，勿提交源码、勿在聊天中发送）。Android baseline 的 development/kiko 构建完成资源门禁后，仅在该 secret 存在时生成 AES-256、加密文件名的 7z，验证归档完整性后上传 `kiko-arm64-private-test` artifact（保留 3 天）。其中包含 APK、SHA256SUMS 和 COMMIT.txt。下载 Actions artifact ZIP、解开外层 ZIP，再用本地支持 7z 的工具输入密码；限仓库所有者个人构建测试，不得公开传播。未设置 secret 时仍只上传编译证据；不创建 Release，不自动启用更新。现阶段 APK 仍为临时内测包名及 CI 默认调试签名，跨 runner 覆盖更新不保证；稳定测试签名需要独立密钥，不能把调试签名当正式签名。以实际 CI 结果和真机验收为准。
