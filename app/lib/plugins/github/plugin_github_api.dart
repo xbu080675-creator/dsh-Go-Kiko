@@ -162,17 +162,11 @@ class PluginGitHubApi {
     return sha;
   }
 
-  static bool _validRevision(String sha) => RegExp(r'^[0-9a-f]{40}
-    if (number <= 0 || page <= 0) throw ArgumentError('issue/page');
-    final rows = await _get(repo.api('issues/$number/comments', {'per_page':'30','page':'$page'}));
-    return rows.map(PluginGitHubPost.fromJson).toList();
-  }
-}
-).hasMatch(sha);
+  static bool _validRevision(String sha) => RegExp(r'^[0-9a-f]{40}$').hasMatch(sha);
   Uri _contents(String revision, String path) {
     if (!_validRevision(revision)) throw ArgumentError('revision');
     final parts = path.isEmpty ? <String>[] : path.split('/');
-    if (parts.any((p) => p.isEmpty || p == '.' || p == '..' || p.contains('\\\\'))) {
+    if (parts.any((p) => p.isEmpty || p == '.' || p == '..' || p.contains('\\'))) {
       throw ArgumentError('path');
     }
     return Uri.https('api.github.com', '/repos/${repo.fullName}/contents', {'ref': revision})
