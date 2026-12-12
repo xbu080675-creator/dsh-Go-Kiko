@@ -42,6 +42,7 @@ def check_kiko_assets(apk: Path, staged: Path | None = None) -> dict:
             raise KikoAssetError("upstream pet/companion assets remain: " + ", ".join(sorted(forbidden)))
         required = set(ORIGINALS) | {
             "whale/whale.json", PET + "pack.json", PET + "ATTRIBUTION.md", PET + "source.json",
+            "licenses/kiko-agpl.txt", "licenses/kiko-third-party-notices.md",
         }
         missing = [name for name in required if PREFIX + name not in names]
         if missing:

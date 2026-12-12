@@ -23,6 +23,8 @@ import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
+import '../shell/brand_mark.dart';
+import 'kiko_launch_art.dart';
 import 'whale_painter.dart';
 
 /// Where the launch screen goes: over everything in the app (MaterialApp.builder), for as long
@@ -152,7 +154,7 @@ class LaunchOverlay extends StatefulWidget {
 }
 
 class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateMixin {
-  late final AnimationController _play = AnimationController(vsync: this, duration: WhaleMotion.total);
+  late final AnimationController _play = AnimationController(vsync: this, duration: AppInfo.isKiko ? KikoLaunchArt.duration : WhaleMotion.total);
   late final AnimationController _custom = AnimationController(vsync: this, duration: LaunchMotion.customIn);
   late final AnimationController _leave = AnimationController(vsync: this, duration: LaunchMotion.leave);
   late final Animation<double> _shown = ReverseAnimation(CurvedAnimation(parent: _leave, curve: AppMotion.std));
@@ -217,7 +219,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
           unawaited(_play.forward().then((_) => _c.motionDone()));
           // Felt and heard on the whale's timeline (whale_motion.dart), once: a layer remounted
           // mid-motion plays the picture again, not the haptic and sound.
-          if (!_c.launchFelt) {
+          if (!AppInfo.isKiko && !_c.launchFelt) {
             _c.launchFelt = true;
             unawaited(Feel.launch());
           }
@@ -289,7 +291,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
     // The default motion, once the system has handed over: the whale. Before it, with 减少动画, or
     // under the user's own picture: the system's icon, still.
     final whale = !cover && !_c.showsCustom && !reduced;
-    final scene = whale
+    final scene = whale && !AppInfo.isKiko
         ? (_whale ??= WhaleScene(
             dark: snapshot.dark,
             icon: _c.systemIcon ? snapshot.icon : null,
@@ -318,7 +320,14 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
                     fit: StackFit.expand,
                     children: [
                       LaunchBackground(snapshot: snapshot),
-                      if (scene != null)
+                      if (whale && AppInfo.isKiko)
+                        KikoLaunchArt(
+                          progress: _play,
+                          cover: square,
+                          dark: snapshot.dark,
+                          initialIcon: _c.systemIcon ? LaunchMark(snapshot: snapshot, icon: square) : null,
+                        )
+                      else if (scene != null)
                         RepaintBoundary(
                           child: CustomPaint(
                             key: LaunchOverlay.whaleKey,
@@ -401,7 +410,9 @@ class LaunchMark extends StatelessWidget {
           rect: icon,
           child: Opacity(
             opacity: iconOpacity,
-            child: CustomPaint(key: iconKey, painter: image == null || iconOpacity == 0 ? null : _IconPainter(image)),
+            child: AppInfo.isKiko && image == null
+                ? Center(child: BrandMark(size: icon.shortestSide * 0.7, tile: true))
+                : CustomPaint(key: iconKey, painter: image == null || iconOpacity == 0 ? null : _IconPainter(image)),
           ),
         ),
       ],

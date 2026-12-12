@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../l10n/l10n.dart';
 import '../state/hosts_state.dart';
+import '../state/app_info.dart';
 
 /// The pet's states, in Clawd on Desk's names.
 enum PetStateName {
@@ -42,6 +43,7 @@ enum PetSize {
 
   /// 自定义's range, dp of body height: half to three times 标准.
   static const customMin = 15.0, customMax = 90.0;
+  static const standardHeight = AppInfo.isKiko ? 54.0 : 30.0;
 
   String get label => switch (this) {
     small => appL10n.stateSizeSmall,
@@ -54,9 +56,9 @@ enum PetSize {
   /// drawn size snaps to a whole number of device pixels per art pixel.
   /// [custom] has none of its own: [PetPrefs.bodyHeight] holds it.
   double get bodyHeight => switch (this) {
-    small => 22,
-    medium || custom => 30,
-    large => 40,
+    small => AppInfo.isKiko ? 30.0 : 22.0,
+    medium || custom => standardHeight,
+    large => AppInfo.isKiko ? 69.0 : 40.0,
   };
 
   static PetSize fromName(String? name) => values.asNameMap()[name] ?? medium;
@@ -312,7 +314,7 @@ class PetState {
     this.foreground = true,
     this.packId = noPetId,
     this.size = PetSize.medium,
-    this.bodyHeight = 30,
+    this.bodyHeight = PetSize.standardHeight,
     this.quiet = false,
     this.reduceMotion = false,
     this.canStop = false,

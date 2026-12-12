@@ -473,13 +473,13 @@ APK 内置的 Linux 运行时由 `runtime/build-runtime.sh` 构建，以下组�
 | Node.js | 24.22.1 | https://nodejs.org | MIT 及其捆绑组件的许可 |
 | CPython | 3.12.15 | astral-sh/python-build-standalone | PSF-2.0 及其捆绑组件的许可 |
 | pnpm | 11.28.5 | npm | MIT |
-| DeepSeek Harness 主包（`@deepseek-ai/dsh`） | 0.2.1-rc.4 | npm | MIT；构建补丁集合由 `runtime/patches/pins.json` 决定 |
+| DeepSeek Harness 主包（`@deepseek-ai/dsh`） | 0.2.2-rc.1（Android 默认构建） | npm | MIT；构建补丁集合由 `runtime/patches/pins.json` 决定 |
 
 GPL / LGPL 组件的对应源码：proot、libtalloc、libandroid-shmem 的二进制取自 Termux 官方 apt 仓库（https://packages.termux.dev/apt/termux-main ），`runtime/build-runtime.sh` 固定了每个 .deb 的 SHA-256。源码分别在 https://github.com/termux/proot （tag `v5.1.107.105`，构建时一并下载并核对哈希）、https://www.samba.org/ftp/talloc/ （2.5.0）、https://github.com/termux/libandroid-shmem （0.7）；Termux 的构建配方在 https://github.com/termux/termux-packages 。本项目对这三个二进制的修改只有上面说的 DT_NEEDED / DT_SONAME 改名。
 
 ### npm 传递依赖与发行核验
 
-主包的 MIT 许可不覆盖所有传递依赖。当前默认 `runtime/locks/dsh-0.2.1-rc.4/package-lock.json` 还锁定了以下需要单独核验的组件：
+主包的 MIT 许可不覆盖所有传递依赖。Android 当前默认锁定 `runtime/locks/dsh-0.2.2-rc.1/package-lock.json`；下表保留上一版本 `0.2.1-rc.4` 的核验记录，不代表新版实际二进制清单。新版各平台可选依赖须以实际安装与归档为准，公开发行前重新核对：
 
 | 组件 | 固定版本 | 包声明的许可 | 发行边界 |
 |---|---|---|---|

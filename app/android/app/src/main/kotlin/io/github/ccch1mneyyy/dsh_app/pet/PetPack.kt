@@ -1,6 +1,7 @@
 package io.github.ccch1mneyyy.dsh_app.pet
 
 import io.github.ccch1mneyyy.dsh_app.phone.Json
+import io.github.ccch1mneyyy.dsh_app.BuildConfig
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -9,9 +10,9 @@ data class PetFrame(val cell: Int, val ms: Int)
 
 /** The three sizes in 宠物设置, by body height (dp) — the app's PetSize (`pet_state.dart` §2.10). */
 enum class PetSize(val dp: Float) {
-    SMALL(22f),
-    MEDIUM(30f),
-    LARGE(40f);
+    SMALL(if (BuildConfig.APPLICATION_ID == "io.github.xbu080675.kiko.internal") 30f else 22f),
+    MEDIUM(if (BuildConfig.APPLICATION_ID == "io.github.xbu080675.kiko.internal") 54f else 30f),
+    LARGE(if (BuildConfig.APPLICATION_ID == "io.github.xbu080675.kiko.internal") 69f else 40f);
 
     companion object {
         /** The channel's name (`small` / `medium` / `large`); anything else reads as medium. */

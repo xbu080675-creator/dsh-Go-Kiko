@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../feel/feel.dart';
 import '../../launch/custom_launch.dart';
 import '../../launch/launch_state.dart';
+import '../../state/app_info.dart';
 import '../theme/theme.dart';
 import 'launch_overlay.dart';
 
@@ -61,7 +62,7 @@ class LaunchPreviewPage extends StatefulWidget {
   final LaunchController controller;
 
   /// The app being "ready": after the whale (4.3 s, whale_motion.dart) and a moment at rest.
-  static const rest = Duration(milliseconds: 4800);
+  static const rest = AppInfo.isKiko ? Duration(milliseconds: 2300) : Duration(milliseconds: 4800);
 
   /// A custom picture plays its whole round, then this beat at rest.
   static const afterRound = Duration(milliseconds: 500);

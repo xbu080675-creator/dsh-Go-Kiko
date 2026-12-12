@@ -56,7 +56,7 @@ class PetPrefs {
     this.packId = defaultPetId,
     this.packExplicit = true,
     this.size = PetSize.medium,
-    this.customHeight = 30,
+    this.customHeight = PetSize.standardHeight,
     this.quiet = false,
     this.position = defaultPosition,
     this.hiddenUntil,
@@ -262,7 +262,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
   }
 
   static double _customHeight(double? dp) =>
-      dp == null || !dp.isFinite ? 30 : dp.clamp(PetSize.customMin, PetSize.customMax).toDouble();
+      dp == null || !dp.isFinite ? PetSize.standardHeight : dp.clamp(PetSize.customMin, PetSize.customMax).toDouble();
   Future<void> setQuiet(bool v) => _save((s) => s.copyWith(quiet: v), (p) => p.setBool(keys.quiet, v));
   Future<void> setOverlayRenderer(PetOverlayRenderer value) =>
       _save((s) => s.copyWith(overlayRenderer: value), (p) => p.setString(keys.renderer, value.name));

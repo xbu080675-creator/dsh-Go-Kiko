@@ -85,3 +85,7 @@ Kiko 社区入口使用独立内置 `assets/community/kiko.json`，暂不自动�
 ### 首次真机内测交付
 
 公开 Fork 不上传明文 APK。仓库所有者可在 Settings → Secrets and variables → Actions 新建 Repository secret `KIKO_TEST_APK_PASSWORD`（至少 24 字符的随机密码，勿提交源码、勿在聊天中发送）。Android baseline 的 development/kiko 构建完成资源门禁后，仅在该 secret 存在时生成 AES-256、加密文件名的 7z，验证归档完整性后上传 `kiko-arm64-private-test` artifact（保留 3 天）。其中包含 APK、SHA256SUMS 和 COMMIT.txt。下载 Actions artifact ZIP、解开外层 ZIP，再用本地支持 7z 的工具输入密码；限仓库所有者个人构建测试，不得公开传播。未设置 secret 时仍只上传编译证据；不创建 Release，不自动启用更新。现阶段 APK 仍为临时内测包名及 CI 默认调试签名，跨 runner 覆盖更新不保证；稳定测试签名需要独立密钥，不能把调试签名当正式签名。以实际 CI 结果和真机验收为准。
+
+### 真机验收后的知识产权清理与 UI 优化
+
+基线 ad10eac：用户真机对比 DSHGo v1.8.2 后反馈除计划内鲸屿入口隐藏及共同存在的第三方 API 首次选模问题外，其余所测正常。Kiko 桌宠预设 30/54/69dp（原 22/30/40），同步 Android 原生浮窗，已有自定义数值及范围 15–90dp 保留。默认启动改为独立 K 弹性缩放、光晕、字标，1.8s，沿用跳过/减少动态/自定义启动及就绪状态机；原鲸鱼音画不在 Kiko 默认启动调用。新增 AGPL 全文、上游第三方声明及社区素材署名的随包与应用内许可页展示。更新 Harness Android 默认版本声明；旧锁定文件核验记录保留为历史，实际运行时依赖对应源码未验完。公开发行仍未放行；具体待办见 KIKO-LICENSE-AUDIT.zh-CN.md。此版不升级 Harness，不修 BUG-001，不改签名。

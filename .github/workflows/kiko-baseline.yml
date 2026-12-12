@@ -12,6 +12,8 @@ on:
       - 'app/android/**'
       - 'tooling/build-apk.sh'
       - 'tooling/check_kiko_apk_assets.py'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'LICENSE'
       - 'tooling/kiko-art/**'
       - 'app/lib/pets/**'
       - 'app/pubspec.yaml'

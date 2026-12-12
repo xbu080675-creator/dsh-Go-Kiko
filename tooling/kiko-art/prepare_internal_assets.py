@@ -6,6 +6,7 @@ Run before flutter pub get, with ffmpeg and python3-pil installed.
 """
 import json
 import math
+import shutil
 from pathlib import Path
 import tempfile
 import zipfile
@@ -152,8 +153,27 @@ def stage_stickers():
     print("Replaced two upstream Star stickers with Kiko marks")
 
 
+def stage_licenses():
+    """Copy unmodified license texts into the actual Flutter asset bundle."""
+    for source, name in (("LICENSE", "kiko-agpl.txt"),
+                         ("THIRD_PARTY_NOTICES.md", "kiko-third-party-notices.md")):
+        shutil.copyfile(ROOT / source, APP / "assets/licenses" / name)
+    pubspec = APP / "pubspec.yaml"
+    content = pubspec.read_text(encoding="utf8")
+    anchor = "    - assets/licenses/streaming-asr-model-APACHE-2.0.txt"
+    entries = ["    - assets/licenses/kiko-agpl.txt",
+               "    - assets/licenses/kiko-third-party-notices.md"]
+    for entry in entries:
+        if entry not in content:
+            if content.count(anchor) != 1:
+                raise ValueError("pubspec license anchor changed")
+            content = content.replace(anchor, anchor + "\n" + entry)
+    pubspec.write_text(content, encoding="utf8")
+
+
 if __name__ == "__main__":
     stage_pet()
     stage_launcher()
     stage_activity()
     stage_stickers()
+    stage_licenses()

@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../state/app_info.dart';
+
 /// Registers the licences of the third-party code, assets and libraries that ship in the APK
 /// or HAP with [LicenseRegistry], so `showLicensePage` lists them. Call once in `main()` before
 /// `runApp`; the bundled fonts are registered by `registerFontLicenses()`. [os] is the OS by
@@ -17,6 +19,14 @@ void registerThirdPartyLicenses({String? os}) {
     () => Stream<LicenseEntry>.fromIterable([..._copiedCode, ...harmony ? _inTheHap : _inTheApk, ..._iconsAndData]),
   );
   LicenseRegistry.addLicense(() async* {
+    if (AppInfo.isKiko) {
+      yield LicenseEntryWithLineBreaks(<String>['Kiko / DSH Go (AGPL-3.0)'],
+          await rootBundle.loadString('assets/licenses/kiko-agpl.txt'));
+      yield LicenseEntryWithLineBreaks(<String>['Kiko bundled third-party notices'],
+          await rootBundle.loadString('assets/licenses/kiko-third-party-notices.md'));
+      yield LicenseEntryWithLineBreaks(<String>['大肥鱼 / Community whale girl (CC BY-NC-SA 4.0)'],
+          await rootBundle.loadString('assets/pets/community-whale-girl/ATTRIBUTION.md'));
+    }
     // The HAP carries no WebRTC (flutter_webrtc is Android's).
     if (!harmony) {
       // Preserve the complete release-tag bundle verbatim, including all upstream

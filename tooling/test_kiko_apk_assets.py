@@ -21,6 +21,8 @@ class KikoAssetTest(unittest.TestCase):
             PET + "pack.json": json.dumps({"id": "community-whale-girl", "license": "CC BY-NC-SA 4.0",
                                           "animations": {"idle": {"sheet": "idle.png"}}}).encode(),
             PET + "ATTRIBUTION.md": b"attribution",
+            "licenses/kiko-agpl.txt": b"license",
+            "licenses/kiko-third-party-notices.md": b"notices",
             PET + "source.json": b"{}",
             PET + "idle.png": b"sheet",
             "whale/whale.json": json.dumps({
