@@ -15,3 +15,5 @@
 资源入口 tooling/kiko-art/build_whale_pack.py，来源及署名在 tooling/kiko-art/community-whale/。生成的 ZIP 可通过已有桌宠导入流程测试，不需要构建 Ubuntu。采用原生 schema 1、透明 PNG、16 MiB 解码上限、8 MiB 单 sheet、48 MiB 总量。六段动画按实际语义映射，缺失动作暂用现有动画回退；未进行 Flutter/Android 真机导入验证。包内及独立 artifact 附署名（现有导入器只保留 pack.json 与 sheets，author/license/source 字段亦包含署名）。后续接入默认内置宠物前，检查 Dart/Kotlin 默认 ID、picker 名称、浮窗、工坊及 Slim Mode，避免硬编码旧 ID。资源生成成功不等于所有受限资源已剔除。
 
 首次基线 CI 48953903970 失败于 SDK 工具准备：sdkmanager command not found (127)。新增固定 Android setup action，重新触发内部编译。仍不分发含上游专属素材的 APK；品牌、签名、渠道及资产门禁完成前不能发布独立产品。
+
+第二次基线 CI 48955518508 失败于 setup-android：默认 packages 为 `tools platform-tools`，Google SDK 已不提供 `tools`。按该固定 action 的 action.yml 显式设置 packages: platform-tools，保留后续精确 API/NDK/CMake 安装，去掉重复 license 检查。此次修复不改 runtime 源码或缓存 key，不重跑美术包。美术包 CI 48955518555 已通过转换、ZIP 完整性检查及 artifact 上传（16608484222），真机导入待验证。

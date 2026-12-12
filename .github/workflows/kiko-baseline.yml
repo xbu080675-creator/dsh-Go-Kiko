@@ -48,6 +48,10 @@ jobs:
           channel: stable
           cache: true
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          # The old action default includes the retired SDK package `tools`.
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
       - name: Prepare Android SDK and Linux runtime tools
         shell: bash
         run: |
@@ -60,7 +64,7 @@ jobs:
           api=$(grep -oE 'compileSdkVersion[^0-9]*[0-9]+' "$ext" | grep -oE '[0-9]+$' | head -1)
           command -v sdkmanager
           test -n "$api" && test -n "$ndk"
-          yes | sdkmanager --licenses >/dev/null || true
+          # The setup action has already accepted the SDK licenses.
           sdkmanager "platforms;android-$api" "build-tools;$api.0.0" "ndk;$ndk" "cmake;3.22.1"
           flutter config --no-analytics --android-sdk "$ANDROID_HOME"
           flutter --version
