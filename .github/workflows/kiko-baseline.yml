@@ -1,7 +1,8 @@
-# Independent fork baseline. No public APK or Release; opt-in encrypted owner test artifact only.
+# Kiko Android verification and explicitly approved signed release delivery.
 # Upstream's original artwork may be used to build/test the repository; a
 # derivative APK must not be distributed before the separate asset review.
-name: Kiko Android baseline (private test delivery)
+# KIKO_RELEASE_COMMIT is set only after the owner closes that review.
+name: Kiko Android build and release
 on:
   workflow_dispatch:
   push:
@@ -12,14 +13,15 @@ on:
       - 'app/android/**'
       - 'tooling/build-apk.sh'
       - 'tooling/check_kiko_apk_assets.py'
+      - 'tooling/release_assets.py'
       - 'THIRD_PARTY_NOTICES.md'
       - 'LICENSE'
       - 'tooling/kiko-art/**'
-      - 'app/lib/pets/**'
+      - 'app/lib/**'
       - 'app/pubspec.yaml'
       - 'tooling/check_runtime_bundle.py'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: kiko-baseline-${{ github.ref }}
   cancel-in-progress: true
@@ -146,9 +148,48 @@ jobs:
         with:
           path: runtime/.cache
           key: ${{ steps.downloads.outputs.cache-primary-key }}
-      - name: Compile isolated Kiko internal baseline without proprietary companion or beta token
+      - name: Prepare persistent release key for an explicitly approved commit
+        if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.KIKO_RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.KIKO_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KIKO_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KIKO_RELEASE_KEY_PASSWORD }}
+          SIGNER_SHA256: ${{ vars.KIKO_RELEASE_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          import base64, os, pathlib, re
+          names = ('KEYSTORE_B64', 'STORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD', 'SIGNER_SHA256')
+          if any(not os.environ.get(name) for name in names):
+              raise SystemExit('Release key secrets / pinned certificate fingerprint missing')
+          if not re.fullmatch(r'[a-fA-F0-9]{64}', os.environ['SIGNER_SHA256']):
+              raise SystemExit('Expected 64 hexadecimal certificate SHA256 characters')
+          path = pathlib.Path(os.environ['RUNNER_TEMP']) / 'kiko-release.jks'
+          path.write_bytes(base64.b64decode(os.environ['KEYSTORE_B64'], validate=True))
+          # Escape Java properties (including whitespace and Unicode) without logging passwords.
+          def esc(value):
+              return ''.join(chr(92) + 'u' + f'{int.from_bytes(value.encode("utf-16-be")[i:i+2], "big"):04x}'
+                             for i in range(0, len(value.encode("utf-16-be")), 2))
+          values = {'storeFile': str(path), 'storePassword': os.environ['STORE_PASSWORD'],
+                    'keyAlias': os.environ['KEY_ALIAS'], 'keyPassword': os.environ['KEY_PASSWORD']}
+          pathlib.Path('app/android/key.properties').write_text(
+              ''.join(key + '=' + esc(value) + '\n' for key, value in values.items()), encoding='ascii')
+          PY
+      - name: Compile Kiko ARM64
         timeout-minutes: 40
-        run: bash tooling/build-apk.sh -f arm64 --kiko-internal --no-companion --no-star --keep-daemon
+        shell: bash
+        env:
+          RELEASE_APPROVED: ${{ github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_APPROVED" = true ]; then
+            bash tooling/build-apk.sh -f arm64 --build-name 1.8.3 --kiko-signed-updates --no-companion --no-star --keep-daemon
+          else
+            bash tooling/build-apk.sh -f arm64 --build-name 1.8.3 --kiko-internal --no-companion --no-star --keep-daemon
+          fi
       - name: Save Gradle dependencies after successful compile
         if: steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -180,56 +221,29 @@ jobs:
           name: kiko-baseline-report
           path: baseline-report/
           if-no-files-found: error
-      - name: Encrypt owner-only test APK when configured
-        id: test_delivery
-        if: github.ref == 'refs/heads/development/kiko'
-        shell: bash
+      - name: Package signed APK and update manifest
+        if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
         env:
-          KIKO_TEST_APK_PASSWORD: ${{ secrets.KIKO_TEST_APK_PASSWORD }}
+          SIGNER_SHA256: ${{ vars.KIKO_RELEASE_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
-          # A public fork's Actions artifacts must never contain a plain APK.
-          if [ -z "${KIKO_TEST_APK_PASSWORD:-}" ]; then
-            echo "No private test-delivery password configured; compiled APK is not uploaded."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "${#KIKO_TEST_APK_PASSWORD}" -lt 24 ]; then
-            echo "::error::KIKO_TEST_APK_PASSWORD must be at least 24 characters; use a random password."
+          python3 tooling/release_assets.py --channel kiko --version 1.8.3 --delta-from 0 --signer-sha256 "$SIGNER_SHA256" --out dist-kiko
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f app/android/key.properties "$RUNNER_TEMP/kiko-release.jks"
+      - name: Publish approved release (plain APK and update manifest)
+        if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(python3 -c 'import json; print(json.load(open("dist-kiko/update.json"))["tag"])')
+          # Never attach an APK to an existing upstream or unrelated tag.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            echo "::error::Release tag already exists; choose an unused Kiko release version."
             exit 1
           fi
-          archiver=$(command -v 7z || command -v 7zz || true)
-          if [ -z "$archiver" ]; then
-            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
-            sudo apt-get "${apt_options[@]}" update
-            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends 7zip
-            archiver=$(command -v 7z || command -v 7zz)
-          fi
-          work=$(mktemp -d "$RUNNER_TEMP/kiko-test.XXXXXX")
-          trap 'rm -rf "$work"' EXIT
-          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk "$work/kiko-arm64.apk"
-          (
-            cd "$work"
-            sha256sum kiko-arm64.apk > SHA256SUMS
-            printf '%s\n' "$GITHUB_SHA" > COMMIT.txt
-          )
-          out="$RUNNER_TEMP/kiko-private-test"
-          mkdir -p "$out"
-          archive="$out/kiko-arm64-test.7z"
-          # 7z uses AES-256; -mhe=on encrypts file names as well.
-          # The password is passed only through the masked secret environment.
-          (
-            cd "$work"
-            "$archiver" a -t7z -mx=0 -mhe=on "-p$KIKO_TEST_APK_PASSWORD" "$archive" kiko-arm64.apk SHA256SUMS COMMIT.txt
-          )
-          "$archiver" t "-p$KIKO_TEST_APK_PASSWORD" "$archive"
-          test -s "$archive"
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Upload encrypted test package only (no public release)
-        if: steps.test_delivery.outputs.ready == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: kiko-arm64-private-test
-          path: ${{ runner.temp }}/kiko-private-test/kiko-arm64-test.7z
-          if-no-files-found: error
-          retention-days: 3
+          gh release create "$tag" dist-kiko/kiko-1.8.3-arm64.apk dist-kiko/SHA256SUMS dist-kiko/update.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kiko 1.8.3" \
+            --notes "Kiko 1.8.3: message editing, independent launch animation, larger pet and license notices." --latest

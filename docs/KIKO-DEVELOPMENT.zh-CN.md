@@ -89,3 +89,7 @@ Kiko 社区入口使用独立内置 `assets/community/kiko.json`，暂不自动�
 ### 真机验收后的知识产权清理与 UI 优化
 
 基线 ad10eac：用户真机对比 DSHGo v1.8.2 后反馈除计划内鲸屿入口隐藏及共同存在的第三方 API 首次选模问题外，其余所测正常。Kiko 桌宠预设 30/54/69dp（原 22/30/40），同步 Android 原生浮窗，已有自定义数值及范围 15–90dp 保留。默认启动改为独立 K 弹性缩放、光晕、字标，1.8s，沿用跳过/减少动态/自定义启动及就绪状态机；原鲸鱼音画不在 Kiko 默认启动调用。新增 AGPL 全文、上游第三方声明及社区素材署名的随包与应用内许可页展示。更新 Harness Android 默认版本声明；旧锁定文件核验记录保留为历史，实际运行时依赖对应源码未验完。公开发行仍未放行；具体待办见 KIKO-LICENSE-AUDIT.zh-CN.md。此版不升级 Harness，不修 BUG-001，不改签名。
+
+### Kiko 1.8.3 编辑与正式更新渠道准备
+
+Kiko 消息气泡下增加独立编辑按钮，使用原有玻璃弹层，在确认前不分叉；普通文字与原图可走原重发机制，生成模式沿用输入框恢复路径；文件因主机不能回读内容仍需重新添加，原会话保留。取消不创建分支，主机/会话/连接更换时停止操作。正式名称 Kiko，保留原 applicationId 以免额外迁移；停止密码压缩包输出。旧 CI 调试签名且更新源关闭，无法保证覆盖升级，首个持久签名版本需备份后手动安装。新发布流程必须在剩余许可审计完成后，设置精确批准提交 `KIKO_RELEASE_COMMIT`、证书 SHA256 `KIKO_RELEASE_SIGNER_SHA256`（Repository variables）和四个 Actions secrets `KIKO_RELEASE_KEYSTORE_B64`, `KIKO_RELEASE_STORE_PASSWORD`, `KIKO_RELEASE_KEY_ALIAS`, `KIKO_RELEASE_KEY_PASSWORD`；本地生成和备份持久密钥，不在聊天或源码中传递。只在精确批准 SHA 构建正式更新包并发布裸 APK、SHA256SUMS、update.json；未批准只编译报告。暂不设置批准变量，未完成的授权见 KIKO-LICENSE-AUDIT.zh-CN.md。后续发布需更新版本号并保留同一密钥。

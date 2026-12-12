@@ -37,7 +37,7 @@ jobs:
       - run: python3 -m unittest discover -s tooling -p test_kiko_apk_assets.py
       - run: flutter pub get --enforce-lockfile
         working-directory: app
-      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart lib/update/checker.dart lib/update/release.dart lib/state/app_info.dart lib/ui/shell/brand_mark.dart lib/ui/launch/kiko_launch_art.dart lib/ui/launch/launch_overlay.dart lib/ui/launch/launch_preview_page.dart lib/pets/pet_state.dart lib/pets/pet_prefs.dart lib/ui/common/third_party_licenses.dart test/kiko/kiko_brand_pets_test.dart lib/state/community_state.dart lib/ui/community/community_page.dart lib/state/github_stars_state.dart lib/ui/settings/about_page.dart lib/ui/settings/stargazer_plaque.dart test/community/community_state_test.dart test/state/github_stars_state_test.dart test/update/mirror_config_test.dart test/update/release_test.dart
+      - run: flutter analyze --no-pub lib/plugins/github lib/ui/plugins/github lib/ui/plugins/plugin_detail_sheet.dart test/plugins/github lib/update/update_config.dart lib/update/checker.dart lib/update/release.dart lib/state/app_info.dart lib/ui/shell/brand_mark.dart lib/ui/chat/chat_list.dart lib/ui/chat/widgets/user_bubble.dart lib/ui/chat/widgets/kiko_edit_prompt.dart lib/ui/launch/kiko_launch_art.dart lib/ui/launch/launch_overlay.dart lib/ui/launch/launch_preview_page.dart lib/pets/pet_state.dart lib/pets/pet_prefs.dart lib/ui/common/third_party_licenses.dart test/kiko/kiko_brand_pets_test.dart test/kiko/kiko_edit_prompt_test.dart lib/state/community_state.dart lib/ui/community/community_page.dart lib/state/github_stars_state.dart lib/ui/settings/about_page.dart lib/ui/settings/stargazer_plaque.dart test/community/community_state_test.dart test/state/github_stars_state_test.dart test/update/mirror_config_test.dart test/update/release_test.dart
         working-directory: app
       - name: Install required upstream CJK test fonts
         run: |
@@ -55,5 +55,5 @@ jobs:
           echo "DSH_TEST_FONT_DIR=$font_dir" >> "$GITHUB_ENV"
       - run: flutter test --no-pub test/plugins/github test/update/mirror_config_test.dart test/update/checker_test.dart test/update/release_test.dart test/community/community_state_test.dart test/state/github_stars_state_test.dart test/settings/about_page_test.dart
         working-directory: app
-      - run: flutter test --no-pub --dart-define=KIKO_INTERNAL_BUILD=true test/kiko/kiko_brand_pets_test.dart
+      - run: flutter test --no-pub --dart-define=KIKO_INTERNAL_BUILD=true test/kiko/kiko_brand_pets_test.dart test/kiko/kiko_edit_prompt_test.dart
         working-directory: app

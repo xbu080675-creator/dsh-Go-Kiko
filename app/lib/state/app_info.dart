@@ -18,7 +18,8 @@ abstract final class AppInfo {
   /// The app's name as the phone shows it: launcher, Recents, notifications, system
   /// settings, the licence page. Matches `android:label` in AndroidManifest.xml.
   static const isKiko = bool.fromEnvironment('KIKO_INTERNAL_BUILD');
-  static const name = isKiko ? 'Kiko 内测' : 'DSH Go';
+  static const isSignedKiko = isKiko && bool.fromEnvironment('KIKO_SIGNED_UPDATES');
+  static const name = isKiko ? 'Kiko' : 'DSH Go';
 
   /// The in-app wordmark: the drawer's lockup, the welcome page and the brand mark's
   /// spoken label.

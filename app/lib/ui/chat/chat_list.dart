@@ -19,6 +19,7 @@ import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
 import '../../state/agents_state.dart' show hostSessionsProvider, selectConversation;
 import '../../state/app_notes.dart';
+import '../../state/app_info.dart';
 import '../../state/artifacts.dart';
 import '../../state/attachments.dart' show DraftAttachment;
 import '../../state/chat_reveal.dart';
@@ -45,6 +46,7 @@ import '../update/update_sheet.dart' show checkForUpdates;
 import 'chat_rows.dart';
 import 'chat_rows_cache.dart';
 import 'media/media_paths.dart';
+import 'media/generate_header.dart';
 import 'composer_toast.dart';
 import 'dsh_ui/dsh_ui.dart';
 import 'model_sheet.dart' show shortModelName;
@@ -67,6 +69,7 @@ import 'widgets/turn_failure_text.dart' show modelRefusalCodes;
 import 'widgets/turn_footnote.dart';
 import 'widgets/turn_process.dart';
 import 'widgets/user_bubble.dart';
+import 'widgets/kiko_edit_prompt.dart';
 
 part 'chat_list_landing.dart';
 
@@ -1688,24 +1691,69 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     if (_forkingId != null || _regeneratingId != null) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final compose = widget.onEditPrompt;
+    final sessionId = widget.sessionId;
     final host = ref.read(activeHostProvider);
     final selected = ref.read(currentSessionProvider.notifier).selectionRevision;
     final client = ref.read(activeConnectionProvider).value?.client;
+    final generation = client?.mux.generation;
+    final readyGeneration = client?.mux.lastReadyGenerationNumber;
+    var retired = false;
+    final connection = ref.listenManual(activeConnectionProvider.select((c) => c.value?.client), (_, next) {
+      if (!identical(next, client)) retired = true;
+    });
     bool current() =>
         mounted &&
+        !retired &&
+        widget.sessionId == sessionId &&
         ref.read(activeHostProvider) == host &&
         ref.read(currentSessionProvider.notifier).selectionRevision == selected &&
-        identical(ref.read(activeConnectionProvider).value?.client, client);
+        identical(ref.read(activeConnectionProvider).value?.client, client) &&
+        identical(client?.mux.generation, generation) &&
+        client?.mux.lastReadyGenerationNumber == readyGeneration;
     _clearBuiltRows(() => _forkingId = 'edit:${item.seq}');
     try {
-      final outcome = await ref.read(chatProvider(widget.sessionId).notifier).forkBeforePrompt(item);
+      final chat = ref.read(chatProvider(sessionId).notifier);
+      var text = withoutAppNotes(item.text);
+      // File contents cannot be read back from the host. Keep the explicit
+      // reattach-and-compose path rather than silently dropping attachments.
+      final resend = AppInfo.isKiko && item.files.isEmpty && GenerateHeader.parse(text) == null
+          ? widget.onResend
+          : null;
+      var images = <DraftAttachment>[];
+      if (AppInfo.isKiko) {
+        final edited = await showKikoEditPrompt(
+          context,
+          text: text,
+          reattach: item.files.isNotEmpty || (resend == null && item.images.isNotEmpty),
+          composeOnly: resend == null,
+          allowEmpty: item.images.isNotEmpty || item.files.isNotEmpty,
+        );
+        if (edited == null || !current()) return;
+        text = edited;
+        if (resend != null) {
+          try {
+            images = await resendImages(item, (image) => sessionImageBytes(ref, sessionId, image));
+          } catch (_) {
+            if (current()) chat.reportError(appL10n.chatReadOriginalImageFailed);
+            return;
+          }
+        }
+      }
+      if (!current()) return;
+      final outcome = await chat.forkBeforePrompt(item);
       if (outcome == null || !current()) return;
       await _recordVersion(host, item, outcome, edited: true);
       if (!current()) return;
-      final attached = item.images.isNotEmpty || item.files.isNotEmpty;
-      _openFork(outcome, messenger, attached ? appL10n.chatOpenedInNewChatReattach : appL10n.chatOpenedInNewChat);
-      compose?.call(withoutAppNotes(item.text));
+      if (resend != null) {
+        _openFork(outcome, messenger, appL10n.chatRegeneratedInNewChat);
+        unawaited(resend(outcome.sessionId, withAppNotesOf(item.text, text), images));
+      } else {
+        final attached = item.images.isNotEmpty || item.files.isNotEmpty;
+        _openFork(outcome, messenger, attached ? appL10n.chatOpenedInNewChatReattach : appL10n.chatOpenedInNewChat);
+        compose?.call(text);
+      }
     } finally {
+      connection.close();
       if (mounted) _clearBuiltRows(() => _forkingId = null);
     }
   }

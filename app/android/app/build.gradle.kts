@@ -128,7 +128,7 @@ android {
         if (variantSuffix.isNotEmpty()) applicationIdSuffix = variantSuffix
         manifestPlaceholders["deepLinkScheme"] = if (kikoInternal) "kiko-internal" else "dshgo"
         manifestPlaceholders["appLabel"] = when {
-            kikoInternal -> "Kiko 内测"
+            kikoInternal -> "Kiko"
             runBuild -> "DSH Run"
             sideBuild -> "DSH Go 测试"
             else -> "DSH Go"

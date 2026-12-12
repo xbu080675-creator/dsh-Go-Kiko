@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../state/composer_quote.dart' show splitQuote;
+import '../../../state/app_info.dart';
 import '../../common/expand_reveal.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
@@ -242,6 +243,15 @@ class UserBubble extends StatelessWidget {
                     ),
                     child: GenerateParamsLine(header: header),
                   ),
+                ),
+              if (AppInfo.isKiko && pendingLabel == null && onEdit != null)
+                IconButton(
+                  key: const ValueKey('kiko-edit-message'),
+                  tooltip: MessageAction.edit.label,
+                  onPressed: onEdit,
+                  icon: Icon(AppIcons.edit, size: 18, color: DshColors.of(context).textTertiary),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  visualDensity: VisualDensity.compact,
                 ),
               ?stamp,
               _PendingSlot(label: pendingLabel, icon: pendingIcon, actions: pendingActions),
