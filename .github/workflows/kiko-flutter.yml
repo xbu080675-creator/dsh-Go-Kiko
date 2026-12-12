@@ -35,8 +35,12 @@ jobs:
       - name: Install required upstream CJK test fonts
         run: |
           set -euo pipefail
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-cjk-extra
+          # These dependencies are Ubuntu packages; unrelated hosted-runner
+          # repositories (e.g. Microsoft) must not block the signed Ubuntu index.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends fonts-noto-cjk fonts-noto-cjk-extra
           font_dir=/usr/share/fonts/opentype/noto
           for weight in Light Regular Bold; do
             test -s "$font_dir/NotoSansCJK-$weight.ttc"

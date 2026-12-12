@@ -64,3 +64,5 @@ CI 补充（66951c7）：48963881806 全量 analyze 通过，完整 ARM64 guest 
 ## 9. 独立内测身份（第一阶段）
 
 新增 tooling/build-apk.sh --kiko-internal：临时 applicationId io.github.xbu080675.kiko.internal、启动器名称 Kiko 内测、静态快捷方式目标包随 applicationId 生成；Kotlin namespace 保留。独立 scheme kiko-internal 仅隔离上游系统 intent 注册，Dart 路由/分享/ADB/Shizuku/远程与通知尚待专项验收。该模式禁止 --side/--run/--beta 和额外 Flutter 参数，强制关闭 companion/star，要求 aapt2 回读 APK 包名。KIKO_INTERNAL_BUILD 编译 define 关闭上游更新元数据源（含 GitHub、镜像、beta）；暂不配置独立服务或自动下载。Flutter CI 增加 update 源隔离单测，Android baseline 切换为此内测模式，仍只上传编译报告。尚未改永久产品名/包名、资源、独立签名或发布渠道；内部构建不等于可分发 APK。原 --side/--run 行为保持。以新 CI 和后续真机证据为准。
+
+CI 48969912214 在 Android SDK/Linux 工具准备阶段因 hosted runner 的 Microsoft APT 源 InRelease HTTP 403（exit 100）失败，尚未运行 APK 编译；48969912195 定向 analyze 已通过，单测当时运行中。两个工作流安装的工具/字体只使用 Ubuntu 24.04 官方 ubuntu.sources，显式排除无关的第三方 sourceparts，保留 APT 签名校验、重试和失败门禁；不更改 SDK/NDK 版本、runtime 或其缓存键。以新 CI 为准。
