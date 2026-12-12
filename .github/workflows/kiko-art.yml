@@ -1,0 +1,36 @@
+name: Kiko licensed community pet pack
+on:
+  workflow_dispatch:
+  push:
+    branches: ['development/kiko']
+    paths:
+      - 'tooling/kiko-art/**'
+      - '.github/workflows/kiko-art.yml'
+permissions:
+  contents: read
+jobs:
+  pack:
+    if: github.repository == 'xbu080675-creator/dsh-Go-Kiko'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install converter dependencies
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
+      - name: Create importable CC BY-NC-SA community pet
+        run: /usr/bin/python3 tooling/kiko-art/build_whale_pack.py dist-art/community-whale-girl.zip
+      - name: Verify ZIP integrity and list contents
+        run: |
+          unzip -t dist-art/community-whale-girl.zip
+          unzip -l dist-art/community-whale-girl.zip
+          sha256sum dist-art/community-whale-girl.zip > dist-art/SHA256SUMS
+          cp tooling/kiko-art/community-whale/ATTRIBUTION.md dist-art/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: community-whale-girl-CC-BY-NC-SA
+          path: dist-art/
+          if-no-files-found: error

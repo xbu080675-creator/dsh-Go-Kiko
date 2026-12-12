@@ -21,6 +21,10 @@
 
 建立独立 appId、签名、更新源、社区与服务配置。保留 Kotlin namespace 等内部接口直至审计完成；包名、快捷方式、intent/provider authority、Shizuku/ADB、文件/bridge、deeplink 均须回归。未明确授权使用上游内测 token、签名、远程服务或品牌，不嵌入；不冒充官方。首次独立 APK 与原 DSHGo、旧工程并行安装，用户显式导入数据，禁止自动搬取私有凭据。产品名、版本号和永久 package 尚未定。
 
+### 3.1 资源替换执行规则（用户确认）
+
+继承原 UI、主题、布局、动效、插件、工坊、精简模式及桌宠框架，不进行无意义的换皮。按 ASSETS.md 仅替换受限品牌和专属艺术，保留许可允许的素材和完整技术能力。社区大肥鱼已核对原仓库固定版本 README 的 CC BY-NC-SA 4.0 形象授权；使用独立的非商业素材包，署名与衍生素材同许可。第一批转换 6 段原始透明动画；睡眠、唤醒等无专门源素材的状态暂回退待机，不伪造新动画。GPT、Claude、哈基米等以后逐项确认素材授权与商标使用范围后引入，不因角色流行而默认许可。详见 [资源替换清单](KIKO-ASSET-MIGRATION.zh-CN.md)。
+
 ## 4. 构建策略
 
 新 workflow .github/workflows/kiko-baseline.yml 使用 GitHub hosted Linux x86_64，不使用原作者 self-hosted release runner 或任何签名 secret。首次只编译上游 side-by-side baseline（仍是上游测试包名，不能作为独立发行包），关闭 companion、beta token 和 star prompt；不上传 APK、不创建 Release，只保留编译报告、APK 字节数/hash、commit、runtime manifest。上游 CI 不自动迁入发布流程。Fork 的 Actions 需启用；没有实际工作流结果就不能宣称通过。

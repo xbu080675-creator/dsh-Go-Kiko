@@ -47,6 +47,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
       - name: Prepare Android SDK and Linux runtime tools
         shell: bash
         run: |
@@ -57,6 +58,8 @@ jobs:
           test -n "$ext"
           ndk=$(grep -oE 'ndkVersion[^"]*"[0-9.]+"' "$ext" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
           api=$(grep -oE 'compileSdkVersion[^0-9]*[0-9]+' "$ext" | grep -oE '[0-9]+$' | head -1)
+          command -v sdkmanager
+          test -n "$api" && test -n "$ndk"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-$api" "build-tools;$api.0.0" "ndk;$ndk" "cmake;3.22.1"
           flutter config --no-analytics --android-sdk "$ANDROID_HOME"

@@ -1,0 +1,17 @@
+# 资源继承与最小替换清单
+
+依据上游 [ASSETS.md](../ASSETS.md)、[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。不改变原许可文本。
+
+| 对象 | 策略 | 当前 |
+|---|---|---|
+| UI、Flutter 组件、动画、主题引擎、桌宠状态机、导入校验、工坊、精简模式 | 继承；保持接口 | 原代码保留 |
+| DSH Go 品牌 SVG / brand_glyph / launcher mipmap/drawable / 跨平台图标 | 独立标识与原创资源 | 待替换 |
+| Deepy、鲸娘、小粉鱼及生成源 | 不作为衍生产品发布素材；用授权明确的社区包替换 | 待接入，原素材仅保留上游历史/内部验证 |
+| 大肥鱼 | PC2005-cloud/dsh-pet 固定源，CC BY-NC-SA 4.0 | 新转换器和独立资源 CI 已提交 |
+| star 贴纸 / whale 尾巴 / 社群宣传 / 网站图像 / Live2D 专有资源 | 审核并替换或不打包；官方服务标识仅必要识别 | 待处理；内部编译不分发 APK |
+| GPT、Claude、哈基米 | 只收录明确授权的独立二创包，保留署名、商标界限 | 尚未选定 |
+| 语音模型、字体、第三方图标等 | 按各自许可继承，不做无依据删除 | 原声明保留 |
+
+资源入口 tooling/kiko-art/build_whale_pack.py，来源及署名在 tooling/kiko-art/community-whale/。生成的 ZIP 可通过已有桌宠导入流程测试，不需要构建 Ubuntu。采用原生 schema 1、透明 PNG、16 MiB 解码上限、8 MiB 单 sheet、48 MiB 总量。六段动画按实际语义映射，缺失动作暂用现有动画回退；未进行 Flutter/Android 真机导入验证。包内及独立 artifact 附署名（现有导入器只保留 pack.json 与 sheets，author/license/source 字段亦包含署名）。后续接入默认内置宠物前，检查 Dart/Kotlin 默认 ID、picker 名称、浮窗、工坊及 Slim Mode，避免硬编码旧 ID。资源生成成功不等于所有受限资源已剔除。
+
+首次基线 CI 48953903970 失败于 SDK 工具准备：sdkmanager command not found (127)。新增固定 Android setup action，重新触发内部编译。仍不分发含上游专属素材的 APK；品牌、签名、渠道及资产门禁完成前不能发布独立产品。
