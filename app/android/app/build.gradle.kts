@@ -243,6 +243,20 @@ flutter {
     source = "../.."
 }
 
+// bcpkix 1.81 declares Maven ranges for its matching companion modules.
+// Resolve only these known ranges to the existing 1.81 family, without
+// querying dynamic version metadata or forcing unrelated future versions.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.bouncycastle" &&
+            requested.name in setOf("bcutil-jdk15to18", "bcprov-jdk15to18") &&
+            requested.version == "[1.81,1.82)") {
+            useVersion("1.81")
+            because("Keep the existing Bouncy Castle 1.81 family reproducible")
+        }
+    }
+}
+
 // Local JVM tests need the desktop JNI library, not Android's classes.jar.
 configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
     exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")

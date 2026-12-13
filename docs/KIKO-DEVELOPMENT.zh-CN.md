@@ -117,3 +117,7 @@ Kiko 消息气泡下增加独立编辑按钮，使用原有玻璃弹层，在确
 ### 12月13日构建与版本接续
 
 实际开发基线为 7757d70 合入的 DSH 0.3.0-rc.1 / 1.9.0 Preview，68e7e77 的 Android ARM64 编译（49095323931）成功但只产生编译报告，20f4900 的 Flutter 定向回归（49091541027）成功。原 pubspec 1.8.2+1 为上游保留值，Kiko 工作流显式 --build-name 1.9.0；不是已经发布的版本。361e44b 加固内置宿主权限入口后，在 Android CI 加入 ShellProtocolTest 与 SelfUpdatePolicyTest，原生改动也触发同 SHA 的 Flutter 检查。保留签名与许可门禁；不把编译成功当作正式发布或真机通过。仍需审计已 Root 系统上第三方 su 授权/外部插件、所有桥接与工具的间接提权路径；UID 检查不等于整个系统沙箱。
+
+### CI 49117301129 依赖解析修复
+
+Flutter 回归 49117301127 成功，ARM64 guest 缓存命中、校验成功；Android 在 mergeArm64ReleaseNativeLibs 解析 bcpkix 1.81 的 bcutil-jdk15to18:[1.81,1.82) 时失败（MavenRepo disabled，日志未给出最初的网络错误）。新增仅匹配该范围的 bcutil/bcprov 1.81 固定解析，维持已有加密库系列，不删除依赖、不降低签名或安全门禁、不变更 runtime。原生 UID 单测尚未执行，待新 CI 验证；该修复不保证 Maven 仓库完全不可达时仍可构建。
