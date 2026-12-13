@@ -301,7 +301,9 @@ class PhoneTurnEndController extends Notifier<void> {
     if (!ref.mounted || !identical(_lifetime, lifetime) ||
         _nativeLatest[session] != id ||
         !identical(ref.read(localConnectionProvider).value?.client, client) ||
-        !identical(client?.mux.generation, generation)) return;
+        !identical(client?.mux.generation, generation)) {
+      return;
+    }
     final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider) &&
         (companion == null || companion == 'room');
     final bot = companion == null && ref.read(dsBotSessionFilterProvider)(HostRef.local, session);
