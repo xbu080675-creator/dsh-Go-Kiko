@@ -14,6 +14,7 @@ import java.util.UUID
 import kotlin.system.exitProcess
 
 internal class ShellHost(classpath: String) {
+    init { check(Process.myUid() == 2000) { "identityChanged" } }
     private val instance = UUID.randomUUID().toString()
     private val core = ShellJobCore { command, timeout -> AndroidShellProcess(command, timeout, classpath) }
     fun handle(request: Bundle): Bundle {
@@ -95,6 +96,7 @@ class AndroidShellService(context: Context) : IAndroidShell.Stub() {
 object AndroidShellMain {
     @JvmStatic
     fun main(args: Array<String>) {
+        if (Process.myUid() != 2000) return
         val host = ShellHost(System.getenv("CLASSPATH") ?: System.getProperty("java.class.path"))
         val output = FileOutputStream(FileDescriptor.out)
         try {

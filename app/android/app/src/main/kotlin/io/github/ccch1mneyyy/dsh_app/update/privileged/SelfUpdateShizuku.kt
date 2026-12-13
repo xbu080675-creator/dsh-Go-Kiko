@@ -102,14 +102,16 @@ internal class SelfUpdateShizuku private constructor(
 
         private fun running(): Boolean = runCatching { Shizuku.getBinder()?.isBinderAlive == true }.getOrDefault(false)
         private fun granted(): Boolean = running() &&
-            sdkCall { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED } == true
+            sdkCall { Shizuku.getUid() == 2000 && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED } == true
 
-        fun requestPermission(): Boolean = running() && sdkAsync { Shizuku.requestPermission(REQUEST_CODE) }
+        fun requestPermission(): Boolean = running() && sdkCall { Shizuku.getUid() == 2000 } == true &&
+            sdkAsync { if (Shizuku.getUid() == 2000) Shizuku.requestPermission(REQUEST_CODE) }
 
         fun connect(context: Context): SelfUpdateShizuku {
             val status = status(context)
             if (status["installed"] != true) throw SelfUpdateException("shizukuMissing")
             if (status["running"] != true) throw SelfUpdateException("shizukuStopped")
+            if (sdkCall { Shizuku.getUid() } != 2000) throw SelfUpdateException("unsupportedIdentity")
             if (status["granted"] != true) throw SelfUpdateException("permissionRequired")
             val args = Shizuku.UserServiceArgs(ComponentName(context, SelfUpdateInstallerService::class.java))
                 .tag(SelfUpdatePolicy.TAG).processNameSuffix("self_update").version(1).daemon(true)
@@ -126,7 +128,10 @@ internal class SelfUpdateShizuku private constructor(
             var result: SelfUpdateShizuku? = null
             try {
                 if (!sdkAsync {
-                        if (valid.get()) runCatching { Shizuku.bindUserService(args, listener) }.onFailure { latch.countDown() }
+                        if (valid.get()) runCatching {
+                            SelfUpdatePolicy.requireIdentity(Shizuku.getUid())
+                            Shizuku.bindUserService(args, listener)
+                        }.onFailure { latch.countDown() }
                     }) throw SelfUpdateException("connectFailed")
                 if (!latch.await(15, TimeUnit.SECONDS)) throw SelfUpdateException("connectFailed")
                 val binder = remote ?: throw SelfUpdateException("connectFailed")

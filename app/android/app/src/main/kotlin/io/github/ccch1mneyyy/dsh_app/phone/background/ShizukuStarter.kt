@@ -65,7 +65,7 @@ class ShizukuStarter(
     fun running(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
     fun granted(): Boolean = runCatching {
-        running() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        running() && Shizuku.getUid() == 2000 && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
     // ShizukuProvider has already run Sui.init() before the Activity; isSui() only reads its result.
@@ -101,19 +101,19 @@ class ShizukuStarter(
     }
 
     fun requestPermission(): Boolean {
-        if (!running()) return false
+        if (!running() || uid() != 2000) return false
         return runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE); true }.getOrDefault(false)
     }
 
     /** Asks for the permission; [then] runs (main thread) once the person allows it. */
     fun requestPermission(then: () -> Unit): Boolean {
-        if (!running()) return false
+        if (!running() || uid() != 2000) return false
         val listener = object : Shizuku.OnRequestPermissionResultListener {
             override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
                 if (requestCode != GRANT_REQUEST_CODE) return
                 Shizuku.removeRequestPermissionResultListener(this)
                 onChanged()
-                if (grantResult == PackageManager.PERMISSION_GRANTED) then()
+                if (grantResult == PackageManager.PERMISSION_GRANTED && uid() == 2000) then()
             }
         }
         return runCatching {
@@ -139,6 +139,7 @@ class ShizukuStarter(
     /** Cleanup and bind waits are bounded; Binder PROBE and physical teardown are not cancelled by a timeout. */
     fun connect(whenAvailable: (() -> Unit)? = null, mayStart: () -> Boolean = { true }): PrivilegedChannel? {
         if (!running()) return connectFailed("serviceUnavailable")
+        if (uid() != 2000) return connectFailed("permissionDenied")
         if (!granted()) return connectFailed("permissionDenied")
         val previous = synchronized(guard) {
             if (!mayStart()) return connectFailed("cancelled")
@@ -190,7 +191,10 @@ class ShizukuStarter(
                     if (!owner.valid || !owner.mayStart()) { owner.bindFailure = "cancelled"; false }
                     else { owner.bound = true; true }
                 }
-                if (bind) runCatching { Shizuku.bindUserService(owner.args, owner.listener) }
+                if (bind) runCatching {
+                    check(Shizuku.getUid() == 2000) { "identityChanged" }
+                    Shizuku.bindUserService(owner.args, owner.listener)
+                }
                     .onFailure {
                         synchronized(guard) { owner.bindFailure = "bindFailed" }
                         owner.latch.countDown()

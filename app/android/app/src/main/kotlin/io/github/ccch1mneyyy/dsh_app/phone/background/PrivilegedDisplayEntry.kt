@@ -13,12 +13,13 @@ import android.os.Parcel
 import android.os.Process
 
 /**
- * The Shizuku UserService entry: Shizuku instantiates this class (shell or root uid) and
+ * The Shizuku UserService entry: Shizuku instantiates this class (Kiko accepts shell uid only) and
  * hands the app its Binder. Only this app's uid may call it; the real engine is
  * [PrivilegedDisplayCore], shared byte-for-byte with the adb path.
  */
 @androidx.annotation.Keep
 class PrivilegedDisplayService(context: Context) : IPrivilegedDisplay.Stub() {
+    init { check(Process.myUid() == 2000) { "identityChanged" } }
     private val core = PrivilegedDisplayHost(context)
     private val appUid = context.applicationInfo.uid
     private val calls = PrivilegedCalls(3)
@@ -79,6 +80,7 @@ object PrivilegedDisplayMain {
     @JvmStatic
     @SuppressLint("PrivateApi")
     fun main(args: Array<String>) {
+        if (Process.myUid() != 2000) return
         // ActivityThread.systemMain() constructs Handlers, so prepare before systemContext().
         if (Looper.myLooper() == null) Looper.prepareMainLooper()
         val context = systemContext()

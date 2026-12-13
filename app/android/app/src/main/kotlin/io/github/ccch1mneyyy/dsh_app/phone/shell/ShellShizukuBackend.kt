@@ -50,15 +50,17 @@ internal class ShellShizukuBackend(private val context: Context, private val onC
     )
     private fun running(): Boolean = Shizuku.getBinder()?.isBinderAlive == true
     private fun granted(): Boolean = runCatching {
-        running() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        running() && Shizuku.getUid() == 2000 && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
     fun requestPermission(): Boolean = running() && runCatching {
-        main.post { runCatching { Shizuku.requestPermission(REQUEST_CODE) } }
+        if (Shizuku.getUid() != 2000) return false
+        main.post { runCatching { if (Shizuku.getUid() == 2000) Shizuku.requestPermission(REQUEST_CODE) } }
         true
     }.getOrDefault(false)
 
     fun connect(wanted: () -> Boolean): ShellConnection {
+        if (running() && runCatching { Shizuku.getUid() }.getOrDefault(-1) != 2000) return ShellConnection(errorCode = "identityChanged")
         if (!granted()) return ShellConnection(errorCode = when {
             status()["installed"] != true -> "shizukuMissing"
             !running() -> "shizukuStopped"
@@ -108,7 +110,10 @@ internal class ShellShizukuBackend(private val context: Context, private val onC
                     if (!binding.valid || !binding.wanted()) { binding.latch.countDown(); return@post }
                     binding.bound = true
                 }
-                runCatching { Shizuku.bindUserService(binding.args, binding.listener) }
+                runCatching {
+                    check(Shizuku.getUid() == 2000) { "identityChanged" }
+                    Shizuku.bindUserService(binding.args, binding.listener)
+                }
                     .onFailure { binding.latch.countDown() }
             }) return ShellConnection(errorCode = "connectFailed")
             if (!binding.latch.await(15, TimeUnit.SECONDS)) return ShellConnection(errorCode = "connectFailed")

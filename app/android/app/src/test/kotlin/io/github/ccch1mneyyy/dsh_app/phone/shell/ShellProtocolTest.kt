@@ -41,7 +41,9 @@ class ShellProtocolTest {
         assertTrue(ShellProtocol.validUid("adb", 2000))
         assertFalse(ShellProtocol.validUid("adb", 0))
         assertTrue(ShellProtocol.validUid("shizuku", 2000))
-        assertTrue(ShellProtocol.validUid("shizuku", 0))
+        assertFalse(ShellProtocol.validUid("shizuku", 0))
+        assertFalse(ShellProtocol.validUid("shizuku", -1))
+        assertFalse(ShellProtocol.validUid("adb", -1))
         assertFalse(ShellProtocol.validUid("shizuku", 10_000))
         assertFalse(ShellProtocol.validUid("root", 0))
     }
