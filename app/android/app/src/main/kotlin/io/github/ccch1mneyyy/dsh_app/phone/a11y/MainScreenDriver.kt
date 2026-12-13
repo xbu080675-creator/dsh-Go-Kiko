@@ -339,6 +339,14 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
             // l10n:keep agent screen result
             text.append("\n提示：检测到外部或归属不明的无障碍悬浮窗；当前文字树不包含该窗口，不能视为完整屏幕。")
         }
+        // Report the actual observation boundary, not screen contents or credentials.
+        if (cap.ownAppInFront && !lifted.ownApp) {
+            // l10n:keep agent screen result
+            text.append("\n提示：当前前台是本应用，请切换到目标应用后重新读屏；后台任务无需退出。")
+        } else if (cap.partial || cap.truncated || cap.mayOmitTargetWindows) {
+            // l10n:keep agent screen result
+            text.append("\n提示：当前仅取得部分可访问窗口或节点，不能视为完整屏幕；可在目标页面稳定后重试。")
+        }
         var bytes: ByteArray? = null
         var mime: String? = null
         var imageReadPackages: Set<String> = emptySet()
