@@ -166,6 +166,26 @@ jobs:
             echo "::error::The exact approved commit must pass Flutter checks before signed release; rerun after success."
             exit 1
           fi
+      - name: Verify explicitly requested owner-only APK delivery
+        if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_PERSONAL_APK_COMMIT == github.sha && vars.KIKO_RELEASE_COMMIT != github.sha
+        env:
+          GH_TOKEN: ${{ secrets.KIKO_PERSONAL_DELIVERY_TOKEN }}
+          TARGET_REPO: ${{ vars.KIKO_PERSONAL_DELIVERY_REPO }}
+          SOURCE_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          [[ "$TARGET_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "${TARGET_REPO%%/*}" == "$GITHUB_REPOSITORY_OWNER" && "$TARGET_REPO" != "$GITHUB_REPOSITORY" ]]
+          target=$(gh api "repos/$TARGET_REPO")
+          jq -e --arg owner "$GITHUB_REPOSITORY_OWNER" --arg repo "$TARGET_REPO" \
+            '.private == true and .visibility == "private" and .owner.login == $owner and .full_name == $repo and .permissions.push == true' <<< "$target" >/dev/null
+          status=$(GH_TOKEN="$SOURCE_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/kiko-flutter.yml/runs?head_sha=$GITHUB_SHA&per_page=20" --jq '.workflow_runs | first | .conclusion // ""')
+          if [ "$status" != success ]; then
+            echo "::error::The exact personal-test commit must pass Flutter checks before delivery; rerun after success."
+            exit 1
+          fi
       - name: Prepare persistent release key for an explicitly approved commit
         if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
         shell: bash
@@ -247,6 +267,40 @@ jobs:
           name: kiko-baseline-report
           path: baseline-report/
           if-no-files-found: error
+      - name: Deliver owner-only personal test APK to private repository
+        if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_PERSONAL_APK_COMMIT == github.sha && vars.KIKO_RELEASE_COMMIT != github.sha
+        env:
+          GH_TOKEN: ${{ secrets.KIKO_PERSONAL_DELIVERY_TOKEN }}
+          TARGET_REPO: ${{ vars.KIKO_PERSONAL_DELIVERY_REPO }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Recheck the destination immediately before delivery. Never upload
+          # an unapproved APK to public Actions artifacts or public Releases.
+          [[ "$TARGET_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "${TARGET_REPO%%/*}" == "$GITHUB_REPOSITORY_OWNER" && "$TARGET_REPO" != "$GITHUB_REPOSITORY" ]]
+          target=$(gh api "repos/$TARGET_REPO")
+          jq -e --arg owner "$GITHUB_REPOSITORY_OWNER" --arg repo "$TARGET_REPO" \
+            '.private == true and .visibility == "private" and .owner.login == $owner and .full_name == $repo and .permissions.push == true' <<< "$target" >/dev/null
+          mkdir -p personal-dist
+          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk personal-dist/kiko-1.9.0-arm64-personal.apk
+          (cd personal-dist && sha256sum kiko-1.9.0-arm64-personal.apk > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > personal-dist/COMMIT.txt
+          tag="kiko-personal-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" personal-dist/kiko-1.9.0-arm64-personal.apk personal-dist/SHA256SUMS personal-dist/COMMIT.txt \
+            --repo "$TARGET_REPO" --title "Kiko 1.9.0 personal test ($GITHUB_RUN_ID)" --prerelease --latest=false \
+            --notes "Owner-only personal build; not an approved public distribution or an update feed. Source: https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA. Debug signing may prevent replacing previous installs. Do not share or redistribute."
+          echo "Personal APK delivered to the configured private repository." >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain APK delivery status
+        if: success()
+        env:
+          RELEASE_APPROVED: ${{ github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha }}
+          PERSONAL_REQUESTED: ${{ github.ref == 'refs/heads/development/kiko' && vars.KIKO_PERSONAL_APK_COMMIT == github.sha && vars.KIKO_RELEASE_COMMIT != github.sha }}
+        run: |
+          if [ "$RELEASE_APPROVED" != true ] && [ "$PERSONAL_REQUESTED" != true ]; then
+            echo "### Compile only: no downloadable APK was uploaded." >> "$GITHUB_STEP_SUMMARY"
+            echo "See docs/KIKO-RELEASE-SETUP.zh-CN.md for owner-only personal delivery and approved signed public release." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Package signed APK and update manifest
         if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
         env:
