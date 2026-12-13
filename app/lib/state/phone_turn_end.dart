@@ -34,6 +34,9 @@ class PhoneReturnPrefController extends Notifier<bool> {
 
   late Future<void> _loaded;
 
+  /// Do not decide whether to return to the app until the saved choice is read.
+  Future<void> get ready => _loaded;
+
   @override
   bool build() {
     _loaded = _load();
@@ -180,6 +183,8 @@ class PhoneTurnEndController extends Notifier<void> {
   void build() {
     final lifetime = _lifetime = Object();
     final channel = ref.watch(phoneChannelProvider);
+    // Read the preference when the task watcher starts, not only at turn end.
+    ref.read(phoneReturnPrefProvider);
     ref.listen(localConnectionProvider, (before, after) {
       final old = before?.value?.client;
       final next = after.value?.client;
@@ -292,6 +297,11 @@ class PhoneTurnEndController extends Notifier<void> {
     // Asked for from her floating self or her notification, it was outside the
     // app: the person stays where the task left them, her reply in her bubble.
     final companion = companionPhoneWindow(session);
+    await ref.read(phoneReturnPrefProvider.notifier).ready;
+    if (!ref.mounted || !identical(_lifetime, lifetime) ||
+        _nativeLatest[session] != id ||
+        !identical(ref.read(localConnectionProvider).value?.client, client) ||
+        !identical(client?.mux.generation, generation)) return;
     final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider) &&
         (companion == null || companion == 'room');
     final bot = companion == null && ref.read(dsBotSessionFilterProvider)(HostRef.local, session);
@@ -441,11 +451,18 @@ class PhoneTurnEndController extends Notifier<void> {
       return null;
     }
     final taskId = link.taskId!;
-    final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider);
     // DS Bot's conversations live in their room, not the chat: just the app.
     final bot = ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId);
     final channel = ref.read(phoneChannelProvider);
     return () async {
+      await scope.read(phoneReturnPrefProvider.notifier).ready;
+      if (!scope.mounted || !identical(_lifetime, lifetime) ||
+          link.taskId != taskId ||
+          !identical(scope.read(localConnectionProvider).value?.client, client) ||
+          !identical(client?.mux.generation, generation)) {
+        return const PhoneFinish(current: false);
+      }
+      final reopen = scope.read(phoneReturnPrefProvider) && !scope.read(appForegroundProvider);
       final result = await channel.finishTask(
         taskId: taskId,
         sessionId: bot ? null : alert.sessionId,

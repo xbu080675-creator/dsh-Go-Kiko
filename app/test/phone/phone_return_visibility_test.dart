@@ -99,6 +99,8 @@ void main() {
     native.finish = {'closed': true, 'opened': false, 'launched': false};
     await end('s1');
     expect(native.callsOf('finishTask'), hasLength(1));
+    expect((native.callsOf('finishTask').single.arguments as Map)['reopen'], isTrue,
+        reason: 'The saved opt-in must win over the Kiko default on the first turn.');
     expect(
       channel.shown,
       hasLength(1),
