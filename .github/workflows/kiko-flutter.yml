@@ -5,6 +5,8 @@ on:
     branches: ['development/kiko']
     paths:
       - 'app/lib/**'
+      - 'app/android/**'
+      - '.github/workflows/kiko-baseline.yml'
       - 'app/assets/community/**'
       - 'app/test/**'
       - 'app/pubspec*'

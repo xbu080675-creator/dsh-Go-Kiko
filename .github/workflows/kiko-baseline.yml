@@ -208,6 +208,14 @@ jobs:
           else
             bash tooling/build-apk.sh -f arm64 --build-name 1.9.0 --kiko-internal --no-companion --no-star --keep-daemon
           fi
+      - name: Verify native shell UID and self-update policy
+        working-directory: app/android
+        env:
+          KIKO_INTERNAL_BUILD: '1'
+        run: |
+          ./gradlew --stacktrace :app:testArm64DebugUnitTest -x :app:compileFlutterBuildArm64Debug \
+            --tests 'io.github.ccch1mneyyy.dsh_app.phone.shell.ShellProtocolTest' \
+            --tests 'io.github.ccch1mneyyy.dsh_app.update.privileged.SelfUpdatePolicyTest'
       - name: Save Gradle dependencies after successful compile
         if: steps.gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

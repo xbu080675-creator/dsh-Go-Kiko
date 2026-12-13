@@ -113,3 +113,7 @@ Kiko 消息气泡下增加独立编辑按钮，使用原有玻璃弹层，在确
 近期不提供 Android 宿主 Root、Sui/Root 模式 Shizuku 或 Root ADB 执行支持，不新增隐藏开关或通过插件主动提权。原生 Android Shell 与虚拟显示 UserService/自连 ADB 入口只接受 UID 2000；未知身份与 UID 0 拒绝，Shizuku 权限请求及绑定前检查服务身份，自更新继续使用原 UID 2000、包名和签名门禁。PRoot 内部模拟 root 不属于 Android 宿主提权，Linux/runtime 保持不变。已经 Root 的设备可以按普通权限使用；第三方侧载扩展不是 Kiko 的安全承诺，不主动连接或信任其提权能力。本限制针对内置原生桥接，不代表能够隔离已被 Root 修改的系统或任意外部插件。现有 Shell/无障碍确认与拒绝规则不得放宽。
 
 本轮增加原生协议 UID 拒绝测试；需 CI 编译、原生单测与普通 Shizuku/ADB、Root 模式拒绝、PRoot 正常运行的真机验证。发布仍受许可、签名及精确 SHA 回归门禁限制。
+
+### 12月13日构建与版本接续
+
+实际开发基线为 7757d70 合入的 DSH 0.3.0-rc.1 / 1.9.0 Preview，68e7e77 的 Android ARM64 编译（49095323931）成功但只产生编译报告，20f4900 的 Flutter 定向回归（49091541027）成功。原 pubspec 1.8.2+1 为上游保留值，Kiko 工作流显式 --build-name 1.9.0；不是已经发布的版本。361e44b 加固内置宿主权限入口后，在 Android CI 加入 ShellProtocolTest 与 SelfUpdatePolicyTest，原生改动也触发同 SHA 的 Flutter 检查。保留签名与许可门禁；不把编译成功当作正式发布或真机通过。仍需审计已 Root 系统上第三方 su 授权/外部插件、所有桥接与工具的间接提权路径；UID 检查不等于整个系统沙箱。
