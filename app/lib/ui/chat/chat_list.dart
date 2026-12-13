@@ -19,7 +19,6 @@ import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
 import '../../state/agents_state.dart' show hostSessionsProvider, selectConversation;
 import '../../state/app_notes.dart';
-import '../../state/app_info.dart';
 import '../../state/artifacts.dart';
 import '../../state/attachments.dart' show DraftAttachment;
 import '../../state/chat_reveal.dart';
@@ -46,7 +45,6 @@ import '../update/update_sheet.dart' show checkForUpdates;
 import 'chat_rows.dart';
 import 'chat_rows_cache.dart';
 import 'media/media_paths.dart';
-import 'media/generate_header.dart';
 import 'composer_toast.dart';
 import 'dsh_ui/dsh_ui.dart';
 import 'model_sheet.dart' show shortModelName;
@@ -69,6 +67,11 @@ import 'widgets/turn_failure_text.dart' show modelRefusalCodes;
 import 'widgets/turn_footnote.dart';
 import 'widgets/turn_process.dart';
 import 'widgets/user_bubble.dart';
+
+import '../../state/app_info.dart';
+
+import 'media/generate_header.dart';
+
 import 'widgets/kiko_edit_prompt.dart';
 
 part 'chat_list_landing.dart';
@@ -169,6 +172,9 @@ class ChatList extends ConsumerStatefulWidget {
 }
 
 class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMixin, _Landing {
+  /// A failed turn is being run again (see [_noticeAction]).
+  bool _rerunning = false;
+
   @override
   late final _scroll = _TopBoundedScrollController(_leadingBoundary, _prependCorrection);
   @override
@@ -1593,7 +1599,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     return DshUiScope(
       sessionId: widget.sessionId,
       messageId: item.id,
-      state: !item.text.contains('dsh-ui') && !item.text.contains('{')
+      state: !item.text.contains('dsh-ui') && !item.text.contains('dsh-app') && !item.text.contains('{')
           ? DshUiState.expired
           : dshUiStateFor(
               items: s.items,
@@ -1825,6 +1831,24 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       return widget.onSwitchModel == null ? null : (label: appL10n.chatSwitchModel, onPressed: _switchModel);
     }
     if (s.pending.isNotEmpty) return null;
+    // DSH 0.3 主机能把它点名的这一轮原地再跑一次,不多发一条消息。
+    if (s.conversationContinuation == notice.seq) {
+      final chat = ref.read(chatProvider(widget.sessionId).notifier);
+      final retry = notice.kind == 'error';
+      // The label turns to say it is on its way; the Host's next frame takes
+      // the notice's button away once the turn runs again.
+      return (
+        label: _rerunning
+            ? (retry ? appL10n.chatRetrying : appL10n.chatContinuing)
+            : (retry ? appL10n.commonRetry : appL10n.commonContinue),
+        onPressed: () async {
+          if (_rerunning) return;
+          setState(() => _rerunning = true);
+          await chat.continueFailedTurn();
+          if (mounted) setState(() => _rerunning = false);
+        },
+      );
+    }
     final turn = s.turns.where((turn) => turn.endSeq == notice.seq).firstOrNull;
     if (turn == null) return null;
     UserChatItem? prompt;

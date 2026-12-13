@@ -49,7 +49,7 @@ void main() {
   Future<void> make({bool delayOwner = false, bool doneAllowed = false, bool? returnAfter = true}) async {
     SharedPreferences.setMockInitialValues({
       'notify_done': doneAllowed,
-      if (returnAfter != null) PhoneReturnPrefController.key: returnAfter,
+      PhoneReturnPrefController.key: ?returnAfter,
     });
     client = _Client();
     if (!delayOwner) client.ownerSnapshot.complete([notify.session('s1', running: true)]);

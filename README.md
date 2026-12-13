@@ -1,4 +1,4 @@
-> **Fork 开发状态 / Derivative development status:** 本仓库为 DSH Go 的独立二次开发工程，当前保留上游 v1.8.2 作为内部测试基线，尚无独立发行版。原项目、作者及许可证见下文；品牌与素材另按 ASSETS.md。开发路线见 [新工程开发总纲](docs/KIKO-DEVELOPMENT.zh-CN.md)。下方为上游 README，下载链接指向原项目，不是本 Fork 的发行包。
+> **Fork 开发状态 / Derivative development status:** 本仓库为 DSH Go 的独立二次开发工程，当前保留上游 v1.9.0-run.1 作为内部测试基线，尚无独立发行版。原项目、作者及许可证见下文；品牌与素材另按 ASSETS.md。开发路线见 [新工程开发总纲](docs/KIKO-DEVELOPMENT.zh-CN.md)。下方为上游 README，下载链接指向原项目，不是本 Fork 的发行包。
 >
 > This fork is not an official DSH Go or DeepSeek release. The upstream README is preserved below for attribution and technical reference.
 
@@ -262,6 +262,8 @@ Android 8 及以上。手机直接下载 Release 页面上的安装包即可，�
 以下流程面向 **Linux x86_64**。当前工具链脚本默认安装 JDK 17、Flutter 3.47.7 和 Android SDK/NDK；App 要求 Dart `^3.13.4`。准备 Bash、Git、curl、tar、unzip、xz、Python 3、zstd（Python 未提供 `compression.zstd` 时用于解包 zstd 压缩的 deb）、file 和常见 GNU 命令；重新解析 Ubuntu 软件包锁时还需要 gpgv。
 
 先取得完整源码和项目资源。`app/pubspec.yaml` 声明的字体、图片等都是构建输入，运行时包由下面的脚本生成。
+
+默认 Android 运行时使用 DSH `0.3.0-rc.1` 和 Node.js `24.22.3`。版本入口在 `runtime/build-runtime.sh`，npm 依赖固定在 `runtime/locks/dsh-0.3.0-rc.1/`。
 
 ```bash
 git clone https://github.com/ccch1mneyyy/dsh-go.git
