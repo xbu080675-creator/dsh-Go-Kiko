@@ -330,6 +330,15 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
         val snap = publish(cap, detail)
         val publicImage = image || automaticImage && snap.screen.poorTree
         val text = StringBuilder(snap.screen.text)
+        // Overlay windows are not part of the actionable accessibility tree. Do not
+        // imply that a successful main-window read includes a floating window.
+        val externalOverlay = cap.imageWindows.any {
+            it.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.packageName != ownPackage
+        }
+        if (externalOverlay) {
+            // l10n:keep agent screen result
+            text.append("\n提示：检测到外部或归属不明的无障碍悬浮窗；当前文字树不包含该窗口，不能视为完整屏幕。")
+        }
         var bytes: ByteArray? = null
         var mime: String? = null
         var imageReadPackages: Set<String> = emptySet()
@@ -391,6 +400,9 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
                         text.append("\n截图上的数字是元素编号；tap_xy 用截图像素（${shot.geometry!!.width}×${shot.geometry.height}）。")
                         // l10n:keep agent screen result
                         shot.takenAtMillis?.let { text.append("\n截图时间：${shotClock.format(Date(it))}（系统截图时间戳，设备时钟）。") }
+                        // l10n:keep agent screen result
+                        if (shot.capturedWindowId != null) text.append("\n截图范围：单个应用或系统窗口，不代表包含所有悬浮窗的整屏。")
+                        else text.append("\n截图范围：主显示屏；本应用控制悬浮层可能已隐藏，安全遮罩仍生效。")
                     // l10n:keep agent screen result
                     } else if (formatted?.hasPoints == true && candidate != null) {
                         snap.image = shot.observation
