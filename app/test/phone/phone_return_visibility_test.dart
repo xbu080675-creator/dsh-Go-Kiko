@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/app_info.dart';
 import 'package:dsh_app/state/chat_reveal.dart';
 import 'package:dsh_app/state/notify_state.dart';
 import 'package:dsh_app/state/phone_turn_end.dart';
@@ -45,8 +46,11 @@ void main() {
   late notify.FakeAlertSource source;
   late ProviderContainer container;
 
-  Future<void> make({bool delayOwner = false, bool doneAllowed = false}) async {
-    SharedPreferences.setMockInitialValues({'notify_done': doneAllowed});
+  Future<void> make({bool delayOwner = false, bool doneAllowed = false, bool? returnAfter = true}) async {
+    SharedPreferences.setMockInitialValues({
+      'notify_done': doneAllowed,
+      if (returnAfter != null) PhoneReturnPrefController.key: returnAfter,
+    });
     client = _Client();
     if (!delayOwner) client.ownerSnapshot.complete([notify.session('s1', running: true)]);
     native = FakePhoneNative(status: phoneStatus(taskActive: true, taskId: 1))..install();
@@ -79,6 +83,16 @@ void main() {
     source.emit(SessionStatusEvent(sessionId, false));
     await notify.settle();
   }
+
+  test('Kiko leaves the target app visible by default at a read turn end', () async {
+    await make(returnAfter: null);
+    expect(container.read(phoneReturnPrefProvider), isFalse);
+    native.finish = {'closed': true, 'opened': false, 'launched': false};
+    await end('s1');
+    expect(native.callsOf('finishTask'), hasLength(1));
+    expect((native.callsOf('finishTask').single.arguments as Map)['reopen'], isFalse);
+    expect(container.read(chatRevealProvider), isNull);
+  }, skip: !AppInfo.isKiko);
 
   test('a rejected activity launch still leaves a result notification for the owning turn', () async {
     await make();

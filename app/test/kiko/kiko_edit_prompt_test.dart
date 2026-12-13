@@ -3,11 +3,14 @@ import 'package:dsh_app/ui/chat/widgets/kiko_edit_prompt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../chat/support/harness.dart';
+
 void main() {
   testWidgets('edit is cancelled or returns the new text only on confirm', (tester) async {
     String? result;
     var completed = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) {
+    usePhoneView(tester);
+    await tester.pumpWidget(testApp(Scaffold(body: Builder(builder: (context) {
       return TextButton(onPressed: () async {
         result = await showKikoEditPrompt(context, text: 'Original');
         completed = true;
@@ -15,7 +18,7 @@ void main() {
     }))));
     await tester.tap(find.text('Open editor'));
     await tester.pumpAndSettle();
-    expect(find.text('Original'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('kiko-edit-field'))).controller!.text, 'Original');
     await tester.enterText(find.byKey(const ValueKey('kiko-edit-field')), 'Changed');
     await tester.tap(find.text(appL10n.commonCancel));
     await tester.pumpAndSettle();

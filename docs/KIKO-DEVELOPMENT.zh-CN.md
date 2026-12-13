@@ -93,3 +93,7 @@ Kiko 社区入口使用独立内置 `assets/community/kiko.json`，暂不自动�
 ### Kiko 1.8.3 编辑与正式更新渠道准备
 
 Kiko 消息气泡下增加独立编辑按钮，使用原有玻璃弹层，在确认前不分叉；普通文字与原图可走原重发机制，生成模式沿用输入框恢复路径；文件因主机不能回读内容仍需重新添加，原会话保留。取消不创建分支，主机/会话/连接更换时停止操作。正式名称 Kiko，保留原 applicationId 以免额外迁移；停止密码压缩包输出。旧 CI 调试签名且更新源关闭，无法保证覆盖升级，首个持久签名版本需备份后手动安装。新发布流程必须在剩余许可审计完成后，设置精确批准提交 `KIKO_RELEASE_COMMIT`、证书 SHA256 `KIKO_RELEASE_SIGNER_SHA256`（Repository variables）和四个 Actions secrets `KIKO_RELEASE_KEYSTORE_B64`, `KIKO_RELEASE_STORE_PASSWORD`, `KIKO_RELEASE_KEY_ALIAS`, `KIKO_RELEASE_KEY_PASSWORD`；本地生成和备份持久密钥，不在聊天或源码中传递。只在精确批准 SHA 构建正式更新包并发布裸 APK、SHA256SUMS、update.json；未批准只编译报告。暂不设置批准变量，未完成的授权见 KIKO-LICENSE-AUDIT.zh-CN.md。后续发布需更新版本号并保留同一密钥。
+
+### BUG-002 读屏完成时抢前台
+
+上游 `PhoneReturnPrefController` 默认 true，native exact run-end 和 legacy turn-end 均可调用 `finishTask(reopen: true)` 把 APP 拉回前台。Kiko 将默认值改为 false；已明确保存的用户选项不覆盖，设置 → 手机操控可随时打开或关闭。保持任务关闭和权限管理，不屏蔽显式返回、点击通知或授权界面。该修改针对每轮结束返回机制，不能代替真机连续读屏验证（需另确认悬浮窗、ROM 与权限导致的焦点变化）。修复编辑面板测试使用完整主题的 harness。签名发行前要求精确提交 Flutter 检查成功；参见 KIKO-RELEASE-SETUP.zh-CN.md。

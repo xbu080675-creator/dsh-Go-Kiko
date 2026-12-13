@@ -27,7 +27,8 @@ void _trace(String message) {
   }
 }
 
-/// 设置 → 手机操控 → 「完成后返回 dsh-go」, on by default.
+/// 设置 → 手机操控 → 「完成后返回 dsh-go」. Kiko stays on the target app by default.
+/// An explicit saved preference still wins.
 class PhoneReturnPrefController extends Notifier<bool> {
   static const key = 'phone_return_after_done';
 
@@ -36,7 +37,7 @@ class PhoneReturnPrefController extends Notifier<bool> {
   @override
   bool build() {
     _loaded = _load();
-    return true;
+    return !AppInfo.isKiko;
   }
 
   Future<void> _load() async {

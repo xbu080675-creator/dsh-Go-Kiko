@@ -22,6 +22,7 @@ on:
       - 'tooling/check_runtime_bundle.py'
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: kiko-baseline-${{ github.ref }}
   cancel-in-progress: true
@@ -148,6 +149,17 @@ jobs:
         with:
           path: runtime/.cache
           key: ${{ steps.downloads.outputs.cache-primary-key }}
+      - name: Verify approved commit passed Flutter regression tests
+        if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/kiko-flutter.yml/runs?head_sha=$GITHUB_SHA&per_page=20" --jq '.workflow_runs | first | .conclusion // ""')
+          if [ "$status" != success ]; then
+            echo "::error::The exact approved commit must pass Flutter checks before signed release; rerun after success."
+            exit 1
+          fi
       - name: Prepare persistent release key for an explicitly approved commit
         if: github.ref == 'refs/heads/development/kiko' && vars.KIKO_RELEASE_COMMIT == github.sha
         shell: bash
@@ -246,4 +258,4 @@ jobs:
           fi
           gh release create "$tag" dist-kiko/kiko-1.8.3-arm64.apk dist-kiko/SHA256SUMS dist-kiko/update.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kiko 1.8.3" \
-            --notes "Kiko 1.8.3: message editing, independent launch animation, larger pet and license notices." --latest
+            --notes "Kiko 1.8.3: message editing, keep target app visible after phone tasks by default, independent launch animation, larger pet and license notices." --latest
