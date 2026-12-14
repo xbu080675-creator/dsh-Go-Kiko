@@ -1,0 +1,211 @@
+# Reusable owner-only build; invoke from the owner's dedicated PRIVATE kiko-builds repository.
+# The caller's own GITHUB_TOKEN is sufficient; no cross-repository PAT or public APK artifact.
+name: Kiko private installable APK
+on:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    if: github.repository == 'xbu080675-creator/kiko-builds' && github.event.repository.private == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      KIKO_SOURCE_SHA: '5dc6c987ce6a5bfb74314980a5a7acc5136cb7a4'
+      FLUTTER_VERSION: 3.47.7
+      NODE_VERSION: 24.22.3
+      TZ: Asia/Shanghai
+      DSH_BETA_TOKEN_FILE: ''
+      RUNTIME_LAYERS: '0'
+      COMPRESS: xz
+      # Hosted runner is overseas; leave developer machine mirror defaults intact.
+      DSH_MAVEN_MIRRORS: '0'
+      GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=1
+    steps:
+      - name: Refuse public or unrelated delivery destinations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=$(gh api "repos/$GITHUB_REPOSITORY")
+          jq -e '.private == true and .visibility == "private" and .owner.login == "xbu080675-creator" and .full_name == "xbu080675-creator/kiko-builds"' <<< "$target" >/dev/null
+      - name: Verify source Flutter regression
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=$(gh api "repos/xbu080675-creator/dsh-Go-Kiko/actions/workflows/kiko-flutter.yml/runs?head_sha=$KIKO_SOURCE_SHA&per_page=20" --jq '.workflow_runs | first | .conclusion // ""')
+          test "$status" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: xbu080675-creator/dsh-Go-Kiko
+          ref: ${{ env.KIKO_SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          # The old action default includes the retired SDK package `tools`.
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Prepare Android SDK and Linux runtime tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          # These dependencies are Ubuntu packages; unrelated hosted-runner
+          # repositories (e.g. Microsoft) must not block the signed Ubuntu index.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends zstd xz-utils file gpgv ffmpeg python3-pil
+          ext=$(find "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main" -name 'FlutterExtension.*' -print -quit)
+          test -n "$ext"
+          ndk=$(grep -oE 'ndkVersion[^"]*"[0-9.]+"' "$ext" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          api=$(grep -oE 'compileSdkVersion[^0-9]*[0-9]+' "$ext" | grep -oE '[0-9]+$' | head -1)
+          command -v sdkmanager
+          test -n "$api" && test -n "$ndk"
+          # The setup action has already accepted the SDK licenses.
+          tawc_ndk=$(python3 -c 'import json; print(json.load(open("runtime/tawcroot/source.json"))["ndkVersion"])')
+          test -n "$tawc_ndk"
+          sdkmanager "platforms;android-$api" "build-tools;$api.0.0" "ndk;$ndk" "cmake;3.22.1"
+          if [ "$tawc_ndk" != "$ndk" ]; then
+            sdkmanager "ndk;$tawc_ndk"
+          fi
+          # The hosted runner exports its own ANDROID_NDK_HOME. The tawcroot
+          # builder prioritizes that variable over the pinned SDK directory.
+          tawc_home="$ANDROID_HOME/ndk/$tawc_ndk"
+          test -x "$tawc_home/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          grep -Eq "^Pkg.Revision[[:space:]]*=[[:space:]]*${tawc_ndk//./\\.}[[:space:]]*$" "$tawc_home/source.properties"
+          echo "ANDROID_NDK_HOME=$tawc_home" >> "$GITHUB_ENV"
+          echo "Flutter NDK: $ndk; tawcroot NDK: $tawc_ndk"
+          flutter config --no-analytics --android-sdk "$ANDROID_HOME"
+          flutter --version
+          java -version
+      - name: Configure packaging heap
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8192m -XX:MaxMetaspaceSize=1024m -XX:ReservedCodeCacheSize=256m/' app/android/gradle.properties
+          sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=false/' app/android/gradle.properties
+          echo 'org.gradle.workers.max=1' >> app/android/gradle.properties
+          mkdir -p "$HOME/.gradle/init.d"
+          echo 'gradle.startParameter.showStacktrace = org.gradle.api.logging.configuration.ShowStacktrace.ALWAYS_FULL' > "$HOME/.gradle/init.d/kiko-stacktrace.gradle"
+      - name: Use official Gradle distribution on hosted runner
+        run: |
+          set -euo pipefail
+          file=app/android/gradle/wrapper/gradle-wrapper.properties
+          sed -i 's#mirrors.cloud.tencent.com/gradle/#services.gradle.org/distributions/#' "$file"
+          grep '^distributionUrl=' "$file"
+      - name: Restore Gradle dependency cache
+        id: gradle
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
+          restore-keys: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Stage Kiko launcher, community pet and replacement artwork
+        run: /usr/bin/python3 tooling/kiko-art/prepare_internal_assets.py
+      - name: Resolve locked Dart dependencies and analyze
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+      - name: Restore exact complete ARM64 bundle
+        id: guest
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/out/arm64-v8a
+          key: kiko-guest-v1-${{ runner.os }}-${{ runner.arch }}-arm64-xz-monolithic-${{ hashFiles('runtime/**', 'tooling/check_runtime_bundle.py') }}
+      - name: Restore upstream verified download cache on a bundle miss
+        if: steps.guest.outputs.cache-hit != 'true'
+        id: downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/.cache
+          key: kiko-runtime-inputs-v1-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**') }}
+          restore-keys: kiko-runtime-inputs-v1-
+      - name: Build ARM64 runtime only on bundle miss
+        if: steps.guest.outputs.cache-hit != 'true'
+        run: bash runtime/build-runtime.sh arm64-v8a
+      - name: Verify runtime archive and launcher checksums
+        run: python3 -I tooling/check_runtime_bundle.py arm64
+      - name: Cache verified complete runtime
+        if: steps.guest.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/out/arm64-v8a
+          key: ${{ steps.guest.outputs.cache-primary-key }}
+      - name: Cache verified download inputs
+        if: steps.guest.outputs.cache-hit != 'true' && steps.downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: runtime/.cache
+          key: ${{ steps.downloads.outputs.cache-primary-key }}
+      - name: Compile personal Kiko 1.9.2 ARM64
+        timeout-minutes: 40
+        run: bash tooling/build-apk.sh -f arm64 --build-name 1.9.2 --kiko-internal --no-companion --no-star --keep-daemon
+      - name: Verify native shell UID and self-update policy
+        working-directory: app/android
+        env:
+          KIKO_INTERNAL_BUILD: '1'
+        run: |
+          ./gradlew --stacktrace :app:testArm64DebugUnitTest -x :app:compileFlutterBuildArm64Debug \
+            --tests 'io.github.ccch1mneyyy.dsh_app.phone.shell.ShellProtocolTest' \
+            --tests 'io.github.ccch1mneyyy.dsh_app.update.privileged.SelfUpdatePolicyTest' \
+            --tests 'io.github.ccch1mneyyy.dsh_app.runtime.LastKnownGoodLockTest' \
+            --tests 'io.github.ccch1mneyyy.dsh_app.runtime.ProfilePatchMigrationTest'
+      - name: Save Gradle dependencies after successful compile
+        if: steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - name: Verify actual installable APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$KIKO_SOURCE_SHA"
+          apk=app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          test -s "$apk"
+          mkdir -p personal-dist
+          cp "$apk" personal-dist/kiko-1.9.2-arm64.apk
+          python3 -I tooling/check_kiko_apk_assets.py "$apk" --staged app/assets > personal-dist/asset-audit.json
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$apksigner"
+          "$apksigner" verify --verbose --print-certs "$apk" > personal-dist/signature.txt
+          aapt="$(dirname "$apksigner")/aapt"
+          "$aapt" dump badging "$apk" > personal-dist/APK-BADGING.txt
+          grep -F "package: name='io.github.xbu080675.kiko.internal'" personal-dist/APK-BADGING.txt
+          grep -F "versionName='1.9.2'" personal-dist/APK-BADGING.txt
+          grep -F "'arm64-v8a'" personal-dist/APK-BADGING.txt
+          printf '%s\n' "$KIKO_SOURCE_SHA" > personal-dist/COMMIT.txt
+          (cd personal-dist && sha256sum kiko-1.9.2-arm64.apk > SHA256SUMS)
+      - name: Recheck private destination before upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY" | jq -e '.private == true and .visibility == "private" and .full_name == "xbu080675-creator/kiko-builds"' >/dev/null
+      - name: Upload installable APK to private Actions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kiko-1.9.2-arm64
+          path: personal-dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

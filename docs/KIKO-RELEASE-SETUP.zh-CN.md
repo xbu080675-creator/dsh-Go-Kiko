@@ -37,3 +37,7 @@ Repository variables 设置 KIKO_RELEASE_SIGNER_SHA256 为 64 位十六进制指
 4. 到私有下载仓库 Releases 下载裸 APK；同时提供 SHA256SUMS 和 COMMIT.txt。默认使用临时调试签名，不保证覆盖旧包；先备份，不强制卸载。正式签名与应用内更新仍按上文执行。完成测试可删除个人批准变量、撤销 token。
 
 每次交付前均验证目的仓库确实为 private、同一所有者且可写。未配置、未批准或校验失败时不交付；不通过公开 artifact 绕过门禁。目标仓库尚未创建或配置时没有可下载 APK。
+
+## 免 PAT 的首个安装包：独立私有 Actions
+
+新增 `.github/workflows/kiko-private-apk.yml`，固定构建已通过 Flutter 回归的 1.9.2 源码 5dc6c987ce6a5bfb74314980a5a7acc5136cb7a4。仅允许本账户专用 Private 仓库 `xbu080675-creator/kiko-builds` 调用，并在构建前和上传前核对私有状态。无需跨库 PAT，不改旧 Kiko-ai 或其他仓库。原生回归、APK 签名校验、应用 ID、版本、ARM64、资产与 SHA256 校验成功后才上传私有 Actions artifact。GitHub 的下载为普通无密码 ZIP，解压即 APK；不是正式签名更新包。只供有相应权限的本人测试，不转发。首次运行需所有者创建该私有库并添加调用工作流；公共发行门禁不变。请勿将私有库公开。
