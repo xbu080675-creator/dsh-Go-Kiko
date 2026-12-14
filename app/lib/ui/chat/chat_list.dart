@@ -18,6 +18,7 @@ import '../../l10n/l10n.dart';
 import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
 import '../../state/agents_state.dart' show hostSessionsProvider, selectConversation;
+import '../../state/app_info.dart';
 import '../../state/app_notes.dart';
 import '../../state/artifacts.dart';
 import '../../state/attachments.dart' show DraftAttachment;
@@ -44,6 +45,7 @@ import '../theme/theme.dart';
 import '../update/update_sheet.dart' show checkForUpdates;
 import 'chat_rows.dart';
 import 'chat_rows_cache.dart';
+import 'media/generate_header.dart';
 import 'media/media_paths.dart';
 import 'composer_toast.dart';
 import 'dsh_ui/dsh_ui.dart';
@@ -58,6 +60,7 @@ import 'widgets/attachments.dart';
 import 'widgets/background_task_notice.dart';
 import 'widgets/change_card.dart';
 import 'widgets/command_row.dart';
+import 'widgets/kiko_edit_prompt.dart';
 import 'widgets/message_stamp.dart';
 import 'widgets/notice_row.dart';
 import 'widgets/question_card.dart';
@@ -68,16 +71,10 @@ import 'widgets/turn_footnote.dart';
 import 'widgets/turn_process.dart';
 import 'widgets/user_bubble.dart';
 
-import '../../state/app_info.dart';
-
-import 'media/generate_header.dart';
-
-import 'widgets/kiko_edit_prompt.dart';
-
 part 'chat_list_landing.dart';
 
 /// Sends [text] with [images] in conversation [sessionId] (a fork just made).
-typedef ResendPrompt = Future<void> Function(String sessionId, String text, List<DraftAttachment> images);
+typedef ResendPrompt = Future<void> Function(String sessionId, String text, List<DraftAttachment> images, {bool send});
 
 /// 消息列表:最新在底部,流式时跟随,用户上翻后不打扰。
 ///
@@ -151,8 +148,8 @@ class ChatList extends ConsumerStatefulWidget {
 
   /// 「重新回答」: called once the fork that ends just before the last prompt
   /// is open and selected, with that prompt's text and images; the screen
-  /// sends them there (and puts them back into the composer if that fails).
-  /// Null leaves the action out.
+  /// sends them there (and puts them back into the composer if that fails,
+  /// or straight away when [send] is false). Null leaves the action out.
   final ResendPrompt? onResend;
 
   /// 「引用」 on a reply (all of it, or a passage picked in 「选择文字」); the
@@ -1685,6 +1682,12 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       if (outcome == null || !current()) return;
       await _recordVersion(host, prompt, outcome);
       if (!current()) return;
+      // Prompts the fork may have inherited would go out with this one.
+      if (outcome.queueStateUnknown) {
+        _openFork(outcome, messenger, appL10n.chatRegenerateQueueUnknown);
+        unawaited(resend(outcome.sessionId, withoutAppNotes(prompt.text), images, send: false));
+        return;
+      }
       _openFork(outcome, messenger, appL10n.chatRegeneratedInNewChat);
       unawaited(resend(outcome.sessionId, prompt.text, images));
     } finally {
@@ -1751,6 +1754,12 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       await _recordVersion(host, item, outcome, edited: true);
       if (!current()) return;
       if (resend != null) {
+        // Upstream 1.9.2: never submit into a fork with an unproven queue.
+        if (outcome.queueStateUnknown) {
+          _openFork(outcome, messenger, appL10n.chatRegenerateQueueUnknown);
+          unawaited(resend(outcome.sessionId, withAppNotesOf(item.text, text), images, send: false));
+          return;
+        }
         _openFork(outcome, messenger, appL10n.chatRegeneratedInNewChat);
         unawaited(resend(outcome.sessionId, withAppNotesOf(item.text, text), images));
       } else {
@@ -1781,7 +1790,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     unawaited(ref.read(sessionsProvider.notifier).refresh());
     current.select(outcome.sessionId);
     final left = outcome.leftQueued;
-    final text = left == 0 ? message : appL10n.chatForkQueuedLeft(message, left);
+    final text = outcome.queueStateUnknown || left == 0 ? message : appL10n.chatForkQueuedLeft(message, left);
     void back() => current.select(source);
     if (widget.onToast case final toast?) {
       toast(text, actionLabel: appL10n.chatReturnToOriginal, onAction: back);

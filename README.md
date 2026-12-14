@@ -1,4 +1,4 @@
-> **Fork 开发状态 / Derivative development status:** 本仓库为 DSH Go 的独立二次开发工程，当前保留上游 v1.9.0-run.1 作为内部测试基线，尚无独立发行版。原项目、作者及许可证见下文；品牌与素材另按 ASSETS.md。开发路线见 [新工程开发总纲](docs/KIKO-DEVELOPMENT.zh-CN.md)。下方为上游 README，下载链接指向原项目，不是本 Fork 的发行包。
+> **Fork 开发状态 / Derivative development status:** 本仓库为 DSH Go 的独立二次开发工程，当前保留上游 v1.9.2 作为开发基线，尚无独立发行版。原项目、作者及许可证见下文；品牌与素材另按 ASSETS.md。开发路线见 [新工程开发总纲](docs/KIKO-DEVELOPMENT.zh-CN.md)。下方为上游 README，下载链接指向原项目，不是本 Fork 的发行包。
 >
 > This fork is not an official DSH Go or DeepSeek release. The upstream README is preserved below for attribution and technical reference.
 

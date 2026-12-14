@@ -57,5 +57,7 @@ jobs:
           echo "DSH_TEST_FONT_DIR=$font_dir" >> "$GITHUB_ENV"
       - run: flutter test --no-pub test/plugins/github test/update/mirror_config_test.dart test/update/checker_test.dart test/update/release_test.dart test/community/community_state_test.dart test/state/github_stars_state_test.dart test/settings/about_page_test.dart
         working-directory: app
+      - run: flutter test --no-pub test/plugins/connectors_mcp_test.dart test/remote/relay_backend_test.dart test/safe_mode/safe_mode_logic_test.dart
+        working-directory: app
       - run: flutter test --no-pub --dart-define=KIKO_INTERNAL_BUILD=true test/kiko/kiko_brand_pets_test.dart test/kiko/kiko_edit_prompt_test.dart test/phone/phone_return_visibility_test.dart
         working-directory: app
