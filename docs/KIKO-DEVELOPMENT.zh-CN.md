@@ -1,5 +1,11 @@
 # Kiko 移动 AI 工作站｜新底座开发总纲（2026-12-12）
 
+## 2.1.0 更新（2026-12-17）
+
+基于 [Chimney 的 DSH Go v2.1.0](https://github.com/ccch1mneyyy/dsh-go/releases/tag/v2.1.0)。按作者对本开源分支的非商用许可，保留鲸娘、Deepy、小粉鱼、鲸尾和贴纸。应用内许可页列明作者和原仓库。默认选择鲸娘，已选社区鲸娘的用户保留原选择。社区包继续附带署名和 CC BY-NC-SA 4.0 说明。Kiko 使用独立图标、包名和更新渠道，不内置外部 Live2D 压缩包。第三方条款保持不变。
+
+## 历史记录（旧版素材替换方案已停用）
+
 > Kiko 暂为 Fork 仓库代称，不是已定稿产品名，不是旧 Kiko-ai 项目。
 > 开发仓库：https://github.com/xbu080675-creator/dsh-Go-Kiko
 > 开发分支：development/kiko；main 保留上游跟踪，不直接修改。

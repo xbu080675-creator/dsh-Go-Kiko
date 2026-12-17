@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      KIKO_SOURCE_SHA: '5dc6c987ce6a5bfb74314980a5a7acc5136cb7a4'
+      KIKO_SOURCE_SHA: '147b0301ef1d1ea018daba12797b509d717aed4d'
       FLUTTER_VERSION: 3.47.7
       NODE_VERSION: 24.22.3
       TZ: Asia/Shanghai
@@ -115,7 +115,7 @@ jobs:
             ~/.gradle/wrapper
           key: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/android/**/*.gradle.kts', 'app/android/gradle.properties', 'app/android/gradle/wrapper/gradle-wrapper.properties', 'app/pubspec.lock') }}
           restore-keys: kiko-gradle-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Stage Kiko launcher, community pet and replacement artwork
+      - name: Stage Kiko launcher, community pet and original artwork
         run: /usr/bin/python3 tooling/kiko-art/prepare_internal_assets.py
       - name: Resolve locked Dart dependencies and analyze
         working-directory: app
@@ -153,9 +153,9 @@ jobs:
         with:
           path: runtime/.cache
           key: ${{ steps.downloads.outputs.cache-primary-key }}
-      - name: Compile personal Kiko 1.9.2 ARM64
+      - name: Compile personal Kiko 2.1.0 ARM64
         timeout-minutes: 40
-        run: bash tooling/build-apk.sh -f arm64 --build-name 1.9.2 --kiko-internal --no-companion --no-star --keep-daemon
+        run: bash tooling/build-apk.sh -f arm64 --build-name 2.1.0 --kiko-internal --no-companion --no-star --keep-daemon
       - name: Verify native shell UID and self-update policy
         working-directory: app/android
         env:
@@ -182,7 +182,7 @@ jobs:
           apk=app/build/app/outputs/flutter-apk/app-arm64-release.apk
           test -s "$apk"
           mkdir -p personal-dist
-          cp "$apk" personal-dist/kiko-1.9.2-arm64.apk
+          cp "$apk" personal-dist/kiko-2.1.0-arm64.apk
           python3 -I tooling/check_kiko_apk_assets.py "$apk" --staged app/assets > personal-dist/asset-audit.json
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$apksigner"
@@ -190,10 +190,10 @@ jobs:
           aapt="$(dirname "$apksigner")/aapt"
           "$aapt" dump badging "$apk" > personal-dist/APK-BADGING.txt
           grep -F "package: name='io.github.xbu080675.kiko.internal'" personal-dist/APK-BADGING.txt
-          grep -F "versionName='1.9.2'" personal-dist/APK-BADGING.txt
+          grep -F "versionName='2.1.0'" personal-dist/APK-BADGING.txt
           grep -F "'arm64-v8a'" personal-dist/APK-BADGING.txt
           printf '%s\n' "$KIKO_SOURCE_SHA" > personal-dist/COMMIT.txt
-          (cd personal-dist && sha256sum kiko-1.9.2-arm64.apk > SHA256SUMS)
+          (cd personal-dist && sha256sum kiko-2.1.0-arm64.apk > SHA256SUMS)
       - name: Recheck private destination before upload
         env:
           GH_TOKEN: ${{ github.token }}
@@ -204,7 +204,7 @@ jobs:
       - name: Upload installable APK to private Actions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: kiko-1.9.2-arm64
+          name: kiko-2.1.0-arm64
           path: personal-dist/
           if-no-files-found: error
           compression-level: 0

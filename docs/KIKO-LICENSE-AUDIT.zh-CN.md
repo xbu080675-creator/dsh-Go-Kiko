@@ -1,5 +1,11 @@
 # Kiko 知识产权及发行许可审计
 
+## 2.1.0 更新（2026-12-17）
+
+基于 [Chimney 的 DSH Go v2.1.0](https://github.com/ccch1mneyyy/dsh-go/releases/tag/v2.1.0)。按作者对本开源分支的非商用许可，保留鲸娘、Deepy、小粉鱼、鲸尾和贴纸。应用内许可页列明作者和原仓库。默认选择鲸娘，已选社区鲸娘的用户保留原选择。社区包继续附带署名和 CC BY-NC-SA 4.0 说明。Kiko 使用独立图标、包名和更新渠道，不内置外部 Live2D 压缩包。第三方条款保持不变。
+
+## 历史记录（旧版素材替换方案已停用）
+
 基线 ad10eac，来源 ASSETS.md、THIRD_PARTY_NOTICES.md、app/pubspec.yaml、runtime/build-runtime.sh 和锁定文件。当前为个人加密内测，不是公开发行许可结论。
 
 | 项目 | 状态 | 证据 / 后续要求 |
