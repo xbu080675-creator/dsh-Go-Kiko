@@ -10,8 +10,8 @@ import sys
 import zipfile
 
 PREFIX = "assets/flutter_assets/assets/"
-FORBIDDEN_PETS = ("deepy-whale", "whale-girl", "pink-fish")
-# Git blob identities of the original restricted images at the fork baseline.
+UPSTREAM_PETS = ("deepy-whale", "whale-girl", "pink-fish")
+# Git blob identities of the original artwork in DSH Go 2.1.0.
 # Used only to identify those exact upstream bytes, not as a security digest.
 ORIGINALS = {
     "star/star_month1.webp": "63944d1909efa5ff5f23c96012fc578309bc6c76",
@@ -35,11 +35,8 @@ def git_blob_id(data: bytes) -> str:
 def check_kiko_assets(apk: Path, staged: Path | None = None) -> dict:
     with zipfile.ZipFile(apk) as z:
         names = set(z.namelist())
-        forbidden = [name for name in names if any(
-            name.startswith(PREFIX + f"pets/{pet}/") for pet in FORBIDDEN_PETS
-        ) or name == PREFIX + "companion/whale-girl.zip"]
-        if forbidden:
-            raise KikoAssetError("upstream pet/companion assets remain: " + ", ".join(sorted(forbidden)))
+        if PREFIX + "companion/whale-girl.zip" in names:
+            raise KikoAssetError("unexpected external companion pack")
         required = set(ORIGINALS) | {
             "whale/whale.json", PET + "pack.json", PET + "ATTRIBUTION.md", PET + "source.json",
             "licenses/kiko-agpl.txt", "licenses/kiko-third-party-notices.md",
@@ -48,8 +45,8 @@ def check_kiko_assets(apk: Path, staged: Path | None = None) -> dict:
         if missing:
             raise KikoAssetError("missing Kiko asset: " + ", ".join(sorted(missing)))
         for name, original in ORIGINALS.items():
-            if git_blob_id(z.read(PREFIX + name)) == original:
-                raise KikoAssetError("unchanged upstream artwork: " + name)
+            if git_blob_id(z.read(PREFIX + name)) != original:
+                raise KikoAssetError("unexpected upstream artwork: " + name)
         pet = json.loads(z.read(PREFIX + PET + "pack.json"))
         if pet.get("id") != "community-whale-girl" or pet.get("license") != "CC BY-NC-SA 4.0":
             raise KikoAssetError("wrong community pet identity or license")
@@ -58,6 +55,20 @@ def check_kiko_assets(apk: Path, staged: Path | None = None) -> dict:
             if not isinstance(sheet, str) or Path(sheet).name != sheet or PREFIX + PET + sheet not in names:
                 raise KikoAssetError("missing or invalid pet sheet")
             required.add(PET + sheet)
+        for pet_id in UPSTREAM_PETS:
+            folder = f"pets/{pet_id}/"
+            path = folder + "pack.json"
+            if PREFIX + path not in names:
+                raise KikoAssetError("missing upstream pet: " + pet_id)
+            required.add(path)
+            pack = json.loads(z.read(PREFIX + path))
+            if pack.get("id") != pet_id or not pack.get("animations", {}).get("idle"):
+                raise KikoAssetError("invalid upstream pet: " + pet_id)
+            for animation in pack["animations"].values():
+                sheet = animation.get("sheet")
+                if not isinstance(sheet, str) or Path(sheet).name != sheet or PREFIX + folder + sheet not in names:
+                    raise KikoAssetError("missing or invalid upstream sheet")
+                required.add(folder + sheet)
         manifest = json.loads(z.read(PREFIX + "whale/whale.json"))
         if (manifest.get("frameWidth"), manifest.get("frameHeight"), manifest.get("columns")) != (120, 96, 6):
             raise KikoAssetError("activity sprite dimensions changed")
@@ -70,7 +81,7 @@ def check_kiko_assets(apk: Path, staged: Path | None = None) -> dict:
             for name in required:
                 if z.read(PREFIX + name) != (staged / name).read_bytes():
                     raise KikoAssetError("APK does not match staged asset: " + name)
-        return {"checkedAssets": sorted(required), "excludedPets": list(FORBIDDEN_PETS),
+        return {"checkedAssets": sorted(required), "upstreamPets": list(UPSTREAM_PETS),
                 "communityPetLicense": pet["license"], "scope": "targeted asset regression only"}
 
 

@@ -1,7 +1,5 @@
 # Kiko Android verification and explicitly approved signed release delivery.
-# Upstream's original artwork may be used to build/test the repository; a
-# derivative APK must not be distributed before the separate asset review.
-# KIKO_RELEASE_COMMIT is set only after the owner closes that review.
+# Original art used with permission for this noncommercial fork.
 name: Kiko Android build and release
 on:
   workflow_dispatch:
@@ -224,9 +222,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RELEASE_APPROVED" = true ]; then
-            bash tooling/build-apk.sh -f arm64 --build-name 1.9.2 --kiko-signed-updates --no-companion --no-star --keep-daemon
+            bash tooling/build-apk.sh -f arm64 --build-name 2.1.0 --kiko-signed-updates --no-companion --no-star --keep-daemon
           else
-            bash tooling/build-apk.sh -f arm64 --build-name 1.9.2 --kiko-internal --no-companion --no-star --keep-daemon
+            bash tooling/build-apk.sh -f arm64 --build-name 2.1.0 --kiko-internal --no-companion --no-star --keep-daemon
           fi
       - name: Verify native shell UID and self-update policy
         working-directory: app/android
@@ -285,12 +283,12 @@ jobs:
           jq -e --arg owner "$GITHUB_REPOSITORY_OWNER" --arg repo "$TARGET_REPO" \
             '.private == true and .visibility == "private" and .owner.login == $owner and .full_name == $repo and .permissions.push == true' <<< "$target" >/dev/null
           mkdir -p personal-dist
-          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk personal-dist/kiko-1.9.2-arm64-personal.apk
-          (cd personal-dist && sha256sum kiko-1.9.2-arm64-personal.apk > SHA256SUMS)
+          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk personal-dist/kiko-2.1.0-arm64-personal.apk
+          (cd personal-dist && sha256sum kiko-2.1.0-arm64-personal.apk > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > personal-dist/COMMIT.txt
           tag="kiko-personal-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" personal-dist/kiko-1.9.2-arm64-personal.apk personal-dist/SHA256SUMS personal-dist/COMMIT.txt \
-            --repo "$TARGET_REPO" --title "Kiko 1.9.2 personal test ($GITHUB_RUN_ID)" --prerelease --latest=false \
+          gh release create "$tag" personal-dist/kiko-2.1.0-arm64-personal.apk personal-dist/SHA256SUMS personal-dist/COMMIT.txt \
+            --repo "$TARGET_REPO" --title "Kiko 2.1.0 personal test ($GITHUB_RUN_ID)" --prerelease --latest=false \
             --notes "Owner-only personal build; not an approved public distribution or an update feed. Source: https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA. Debug signing may prevent replacing previous installs. Do not share or redistribute."
           echo "Personal APK delivered to the configured private repository." >> "$GITHUB_STEP_SUMMARY"
       - name: Explain APK delivery status
@@ -309,7 +307,7 @@ jobs:
           SIGNER_SHA256: ${{ vars.KIKO_RELEASE_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
-          python3 tooling/release_assets.py --channel kiko --version 1.9.2 --delta-from 0 --signer-sha256 "$SIGNER_SHA256" --out dist-kiko
+          python3 tooling/release_assets.py --channel kiko --version 2.1.0 --delta-from 0 --signer-sha256 "$SIGNER_SHA256" --out dist-kiko
       - name: Remove temporary signing material
         if: always()
         run: rm -f app/android/key.properties "$RUNNER_TEMP/kiko-release.jks"
@@ -326,6 +324,6 @@ jobs:
             echo "::error::Release tag already exists; choose an unused Kiko release version."
             exit 1
           fi
-          gh release create "$tag" dist-kiko/kiko-1.9.2-arm64.apk dist-kiko/SHA256SUMS dist-kiko/update.json \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kiko 1.9.2" \
-            --notes "Kiko 1.9.2: DSH 0.3 runtime, stale-lock recovery, native MCP and connector settings, network-switch reconnect; retains Kiko-specific features." --latest
+          gh release create "$tag" dist-kiko/kiko-2.1.0-arm64.apk dist-kiko/SHA256SUMS dist-kiko/update.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Kiko 2.1.0" \
+            --notes "Kiko 2.1.0: Based on ccch1mneyyy/dsh-go v2.1.0. Noncommercial Kiko fork with four built-in pets." --latest

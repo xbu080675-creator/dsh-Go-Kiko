@@ -20,6 +20,8 @@ void registerThirdPartyLicenses({String? os}) {
   );
   LicenseRegistry.addLicense(() async* {
     if (AppInfo.isKiko) {
+      yield LicenseEntryWithLineBreaks(<String>['DSH Go / Chimney (ccch1mneyyy)'],
+          'https://github.com/ccch1mneyyy/dsh-go\nKiko 非商用使用原版美术，版权归原权利人所有。');
       yield LicenseEntryWithLineBreaks(<String>['Kiko / DSH Go (AGPL-3.0)'],
           await rootBundle.loadString('assets/licenses/kiko-agpl.txt'));
       yield LicenseEntryWithLineBreaks(<String>['Kiko bundled third-party notices'],
@@ -108,6 +110,7 @@ const _iconsAndData = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Phosphor Icons'], _phosphorMit),
   LicenseEntryWithLineBreaks(<String>['Material Icons'], _materialIconsNotice + _apache2),
   LicenseEntryWithLineBreaks(<String>['discourse-emojis'], _discourseEmojisMit),
+  LicenseEntryWithLineBreaks(<String>['Lobe Icons'], _lobeIconsMit),
 ];
 
 const _harmonyRuntimeNotice = '''
@@ -377,6 +380,17 @@ const _phosphorMit = '''
 MIT License
 
 Copyright (c) 2023 Phosphor Icons
+
+$_mitTerms''';
+
+/// Lobe Icons: the external agents' marks (`assets/agents/`), from `@lobehub/icons-static-png`.
+const _lobeIconsMit = '''
+Lobe Icons 2.13.0 (https://github.com/lobehub/lobe-icons), the agent marks in assets/agents.
+The marks are their owners' trademarks.
+
+MIT License
+
+Copyright (c) 2023 LobeHub
 
 $_mitTerms''';
 

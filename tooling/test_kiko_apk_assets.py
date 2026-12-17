@@ -6,7 +6,7 @@ from unittest import mock
 import zipfile
 
 from check_kiko_apk_assets import (
-    KikoAssetError, ORIGINALS, PET, PREFIX, check_kiko_assets, git_blob_id,
+    KikoAssetError, UPSTREAM_PETS, ORIGINALS, PET, PREFIX, check_kiko_assets, git_blob_id,
 )
 
 
@@ -32,6 +32,14 @@ class KikoAssetTest(unittest.TestCase):
             }).encode(),
         })
 
+        for pet in UPSTREAM_PETS:
+            self.assets[f"pets/{pet}/pack.json"] = json.dumps({
+                "id": pet, "animations": {"idle": {"sheet": "idle.png"}}}).encode()
+            self.assets[f"pets/{pet}/idle.png"] = b"sprite"
+        patcher = mock.patch.dict(ORIGINALS, {key: git_blob_id(self.assets[key]) for key in ORIGINALS})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def write(self):
         with zipfile.ZipFile(self.apk, "w") as z:
             for name, data in self.assets.items():
@@ -41,17 +49,17 @@ class KikoAssetTest(unittest.TestCase):
         self.write()
         self.assertIn(PET + "idle.png", check_kiko_assets(self.apk)["checkedAssets"])
 
-    def test_reject_old_pet_and_unmodified_art(self):
-        self.assets["pets/deepy-whale/idle.png"] = b"old"
-        self.write()
-        with self.assertRaisesRegex(KikoAssetError, "upstream pet"):
-            check_kiko_assets(self.apk)
+    def test_reject_missing_sheet(self):
         del self.assets["pets/deepy-whale/idle.png"]
         self.write()
-        name = "whale/whale_1.png"
-        with mock.patch.dict(ORIGINALS, {name: git_blob_id(self.assets[name])}):
-            with self.assertRaisesRegex(KikoAssetError, "unchanged upstream"):
-                check_kiko_assets(self.apk)
+        with self.assertRaisesRegex(KikoAssetError, "upstream sheet"):
+            check_kiko_assets(self.apk)
+
+    def test_reject_replaced_art(self):
+        self.assets["whale/whale_1.png"] = b"changed"
+        self.write()
+        with self.assertRaisesRegex(KikoAssetError, "unexpected upstream"):
+            check_kiko_assets(self.apk)
 
     def test_reject_missing_attribution(self):
         del self.assets[PET + "ATTRIBUTION.md"]

@@ -319,6 +319,9 @@ class PetState {
     this.reduceMotion = false,
     this.canStop = false,
     this.hosts = const [],
+    this.fade = true,
+    this.alertSound = true,
+    this.alertHaptics = true,
   });
 
   final PetStateName state;
@@ -359,6 +362,14 @@ class PetState {
   /// The floating pet's 切换主机, when there are two or more; else empty.
   final List<PetHostChoice> hosts;
 
+  /// 「闲着时变淡」 (the overlay's dimming).
+  final bool fade;
+
+  /// The app's 声音 / 触感: whether the floating pet's result bubble, standing
+  /// in for its quieted notification, may ring and buzz.
+  final bool alertSound;
+  final bool alertHaptics;
+
   Map<String, Object?> toMap() => {
     'state': state.name,
     'tier': tier,
@@ -373,6 +384,9 @@ class PetState {
     'reduceMotion': reduceMotion,
     'canStop': canStop,
     'hosts': [for (final h in hosts) h.toMap()],
+    'fade': fade,
+    'alertSound': alertSound,
+    'alertHaptics': alertHaptics,
   };
 
   @override
@@ -390,7 +404,10 @@ class PetState {
       other.quiet == quiet &&
       other.reduceMotion == reduceMotion &&
       other.canStop == canStop &&
-      listEquals(other.hosts, hosts);
+      listEquals(other.hosts, hosts) &&
+      other.fade == fade &&
+      other.alertSound == alertSound &&
+      other.alertHaptics == alertHaptics;
 
   @override
   int get hashCode => Object.hash(
@@ -407,6 +424,9 @@ class PetState {
     reduceMotion,
     canStop,
     Object.hashAll(hosts),
+    fade,
+    alertSound,
+    alertHaptics,
   );
 
   @override

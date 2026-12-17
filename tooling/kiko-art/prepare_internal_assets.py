@@ -5,7 +5,6 @@ This is NOT a release sanitizer: original assets elsewhere remain present.
 Run before flutter pub get, with ffmpeg and python3-pil installed.
 """
 import json
-import math
 import shutil
 from pathlib import Path
 import tempfile
@@ -100,57 +99,12 @@ def stage_pet():
     pubspec = APP / "pubspec.yaml"
     content = pubspec.read_text(encoding="utf8")
     original_entries = [f"    - assets/pets/{pet}/" for pet in ("deepy-whale", "whale-girl", "pink-fish")]
+    if any(content.count(entry) != 1 for entry in original_entries):
+        raise ValueError("pubspec pet asset anchors changed")
     if ENTRY not in content:
-        if any(content.count(entry) != 1 for entry in original_entries):
-            raise ValueError("pubspec pet asset anchors changed")
-        content = content.replace(original_entries[-1], ENTRY)
-    content = "".join(line for line in content.splitlines(keepends=True) if line.strip() not in
-                      {entry.strip() for entry in original_entries})
+        content = content.replace(original_entries[-1], original_entries[-1] + "\n" + ENTRY)
     pubspec.write_text(content, encoding="utf8")
-    print("Staged community pet, source and attribution; excluded original built-in pets")
-
-
-def stage_activity():
-    """Original K-shaped activity sprites; keep the animation protocol intact."""
-    folder = APP / "assets/whale"
-    manifest_path = folder / "whale.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf8"))
-    w, h, columns = (manifest[key] for key in ("frameWidth", "frameHeight", "columns"))
-    for level in manifest["levels"]:
-        count = level["frames"]
-        rows = (count + columns - 1) // columns
-        sheet = Image.new("RGBA", (w * columns, h * rows))
-        for frame in range(count):
-            phase = 2 * math.pi * frame / count
-            amplitude = (level["level"] - 1) * 2
-            angle = amplitude * math.sin(phase)
-            stretch = 1 + 0.025 * (level["level"] - 1) * math.cos(phase) if count > 1 else 1
-            cell = Image.new("RGBA", (w * 4, h * 4))
-            draw = ImageDraw.Draw(cell)
-            radians = math.radians(angle)
-            pts = []
-            for x, y in K:
-                dx, dy = (x - 57.5) * stretch, (y - 54) / stretch
-                rx = dx * math.cos(radians) - dy * math.sin(radians)
-                ry = dx * math.sin(radians) + dy * math.cos(radians)
-                pts.append(((w / 2 + rx * 1.12) * 4, (h / 2 + ry * 1.12) * 4))
-            draw.polygon(pts, fill="#FFFFFFFF")
-            cell = cell.resize((w, h), Image.Resampling.LANCZOS)
-            sheet.paste(cell, ((frame % columns) * w, (frame // columns) * h))
-        sheet.save(folder / level["image"])
-        level["source"] = "Kiko original geometric activity mark"
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
-    print("Replaced four activity sprites without changing frame timings")
-
-
-def stage_stickers():
-    """Keep image entry points valid while replacing the upstream artwork."""
-    for name in ("star_whale.webp", "star_month1.webp"):
-        target = APP / "assets/star" / name
-        with Image.open(target) as original:
-            size = original.size
-        launcher_image(size, False, True, PALETTES["ic_launcher"]).save(target, lossless=True)
-    print("Replaced two upstream Star stickers with Kiko marks")
+    print("Staged community pet, source and attribution; retained original built-in pets")
 
 
 def stage_licenses():
@@ -174,6 +128,4 @@ def stage_licenses():
 if __name__ == "__main__":
     stage_pet()
     stage_launcher()
-    stage_activity()
-    stage_stickers()
     stage_licenses()

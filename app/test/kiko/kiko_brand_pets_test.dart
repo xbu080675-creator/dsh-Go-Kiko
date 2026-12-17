@@ -1,3 +1,4 @@
+import 'package:dsh_app/pets/pet_prefs.dart' as prefs;
 import 'package:dsh_app/pets/pet_state.dart';
 import 'package:dsh_app/state/app_info.dart';
 import 'package:dsh_app/ui/launch/kiko_launch_art.dart';
@@ -5,6 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Kiko keeps existing community selections and defaults to whale girl', () {
+    expect(prefs.builtInPets, ['whale-girl', 'deepy-whale', 'pink-fish', 'community-whale-girl']);
+    expect(prefs.defaultPetId, 'whale-girl');
+  }, skip: !AppInfo.isKiko);
+
   test('preset heights and custom bounds follow the build channel', () {
     expect(PetSize.small.bodyHeight, AppInfo.isKiko ? 30 : 22);
     expect(PetSize.medium.bodyHeight, AppInfo.isKiko ? 54 : 30);

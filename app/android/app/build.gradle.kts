@@ -243,18 +243,10 @@ flutter {
     source = "../.."
 }
 
-// bcpkix 1.81 declares Maven ranges for its matching companion modules.
-// Resolve only these known ranges to the existing 1.81 family, without
-// querying dynamic version metadata or forcing unrelated future versions.
+// bcpkix asks for [1.81,1.82) of these, which takes a version listing from Maven Central on
+// every fresh build and fails the build when that one request does.
 configurations.configureEach {
-    resolutionStrategy.eachDependency {
-        if (requested.group == "org.bouncycastle" &&
-            requested.name in setOf("bcutil-jdk15to18", "bcprov-jdk15to18") &&
-            requested.version == "[1.81,1.82)") {
-            useVersion("1.81")
-            because("Keep the existing Bouncy Castle 1.81 family reproducible")
-        }
-    }
+    resolutionStrategy.force("org.bouncycastle:bcutil-jdk15to18:1.81", "org.bouncycastle:bcprov-jdk15to18:1.81")
 }
 
 // Local JVM tests need the desktop JNI library, not Android's classes.jar.

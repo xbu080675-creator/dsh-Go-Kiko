@@ -15,11 +15,11 @@ import 'pet_state.dart';
 /// The pets that ship with the app, in picker order.
 const _kikoInternalBuild = bool.fromEnvironment('KIKO_INTERNAL_BUILD');
 const builtInPets = _kikoInternalBuild
-    ? ['community-whale-girl']
+    ? ['whale-girl', 'deepy-whale', 'pink-fish', 'community-whale-girl']
     : ['deepy-whale', 'whale-girl', 'pink-fish'];
 
 /// The default pet.
-const defaultPetId = _kikoInternalBuild ? 'community-whale-girl' : 'deepy-whale';
+const defaultPetId = _kikoInternalBuild ? 'whale-girl' : 'deepy-whale';
 
 /// Explicit choice for the existing Android overlay. Pixel remains the default.
 enum PetOverlayRenderer {
@@ -63,6 +63,7 @@ class PetPrefs {
     this.overlayRenderer = PetOverlayRenderer.pixel,
     this.floatZoom = 0.9,
     this.floatY = 0,
+    this.fade = true,
     this.loaded = false,
   });
 
@@ -93,6 +94,9 @@ class PetPrefs {
   final PetOverlayRenderer overlayRenderer;
   final double floatZoom;
   final double floatY;
+
+  /// 「闲着时变淡」: out of the app, the pet (or her float) fades back when nothing goes on.
+  final bool fade;
   final bool loaded;
 
   bool get enabled => packId != noPetId;
@@ -111,6 +115,7 @@ class PetPrefs {
     PetOverlayRenderer? overlayRenderer,
     double? floatZoom,
     double? floatY,
+    bool? fade,
     bool? loaded,
   }) => PetPrefs(
     packId: packId ?? this.packId,
@@ -123,6 +128,7 @@ class PetPrefs {
     overlayRenderer: overlayRenderer ?? this.overlayRenderer,
     floatZoom: floatZoom ?? this.floatZoom,
     floatY: floatY ?? this.floatY,
+    fade: fade ?? this.fade,
     loaded: loaded ?? this.loaded,
   );
 
@@ -139,11 +145,12 @@ class PetPrefs {
       other.overlayRenderer == overlayRenderer &&
       other.floatZoom == floatZoom &&
       other.floatY == floatY &&
+      other.fade == fade &&
       other.loaded == loaded;
 
   @override
   int get hashCode => Object.hash(packId, packExplicit, size, customHeight, quiet, position, hiddenUntil,
-      overlayRenderer, floatZoom, floatY, loaded);
+      overlayRenderer, floatZoom, floatY, fade, loaded);
 }
 
 class PetPrefsController extends Notifier<PetPrefs> {
@@ -156,6 +163,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
     hidden: 'pet.hidden_until',
     renderer: 'pet.overlay_renderer',
     framing: 'pet.overlay_framing',
+    fade: 'pet.overlay_fade',
   );
 
   late Future<void> _loaded;
@@ -212,6 +220,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
         overlayRenderer: PetOverlayRenderer.fromName(prefs.getString(keys.renderer)),
         floatZoom: zoom,
         floatY: y,
+        fade: prefs.getBool(keys.fade) ?? true,
         loaded: true,
       );
     } catch (_) {
@@ -264,6 +273,7 @@ class PetPrefsController extends Notifier<PetPrefs> {
   static double _customHeight(double? dp) =>
       dp == null || !dp.isFinite ? PetSize.standardHeight : dp.clamp(PetSize.customMin, PetSize.customMax).toDouble();
   Future<void> setQuiet(bool v) => _save((s) => s.copyWith(quiet: v), (p) => p.setBool(keys.quiet, v));
+  Future<void> setFade(bool v) => _save((s) => s.copyWith(fade: v), (p) => p.setBool(keys.fade, v));
   Future<void> setOverlayRenderer(PetOverlayRenderer value) =>
       _save((s) => s.copyWith(overlayRenderer: value), (p) => p.setString(keys.renderer, value.name));
 
